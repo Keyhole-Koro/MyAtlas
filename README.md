@@ -43,8 +43,12 @@ The address keeps where you are (`#flow=cpu&view=seq&step=5`), so a link opens t
 reader scrolls, and the map links each flow to it (「動画で見る」). The boxes and lines are where the map puts
 them (layout.js). In each step a chip with what the step passes travels from one box to the other, coloured by
 what runs when it leaves; a row above names the execution context running now. When a recorded run went
-through the flow, each step says how many instructions the run had executed when it got there. Publish the
-map and its films together (the folder), so the links between them stay relative.
+through the flow, each step says how many instructions the run had executed when it got there.
+
+`build` also writes `artifact-set.json` beside them: the map and its films as one set of pages, with what
+each page says (for search) and the commit they were built from. `artifact publish build/atlas` (SelfHostArtifacts)
+makes each a page of its own, the films under the map, and publishing again updates the same pages; a link
+from one to another opens that page.
 
 `node film/check.js build/atlas/film/<flow>.html` checks a film in a browser (`npm install` first, for
 playwright-core; `CHROME=…` to use another browser).

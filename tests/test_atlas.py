@@ -538,6 +538,13 @@ class CliTest(unittest.TestCase):
         self.assertNotIn('__ATLAS_LAYOUT__', viewer)
         self.assertIn('function autoLayout(', viewer)
         self.assertIn('"films":{"send":"film/send.html"}', viewer)
+        # the map and its films as one set, for `artifact publish build/atlas`
+        sets = json.loads((self.fx.root / 'build' / 'atlas' / 'artifact-set.json').read_text(encoding='utf-8'))
+        self.assertEqual(sets['set'], 'atlas')
+        self.assertEqual([(p['key'], p['entry'], p.get('parent')) for p in sets['pages']],
+                         [('map', 'index.html', None), ('film/send', 'film/send.html', 'map')])
+        self.assertIn('アプリが列に入れる', sets['pages'][1]['text'])
+        self.assertEqual(sets['source']['repo'], self.fx.root.name)
 
     def test_film_writes_only_the_flows_named(self):
         code, _, _ = self.run_main('film', str(self.fx.root / 'films'), '--flow', 'send')

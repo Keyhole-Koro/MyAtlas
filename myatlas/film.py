@@ -98,6 +98,56 @@ def page(project, index, layers, nodes, flow, traces, rev, back=None):
     return re.sub('|'.join(PLACES), lambda m: values[m.group(0)], text)
 
 
+LINK = re.compile(r'!?\[\[([\w.\-]+)\]\]')
+MAX_TEXT = 100_000
+
+
+def plain(text, nodes):
+    """Text with each [[id]] as the node's title, as a reader sees it."""
+    return LINK.sub(lambda m: nodes[m.group(1)]['title'] if m.group(1) in nodes else m.group(1), text or '')
+
+
+def flow_text(flow, nodes):
+    """What a film says, for search: its title, then each step's words."""
+    lines = [flow['tab'], flow.get('title', '')]
+    for i, st in enumerate(flow['steps']):
+        lines.append(f'{i + 1}. {st.get("verb", "")} {plain(st.get("label", ""), nodes)} {plain((st.get("data") or {}).get("note", ""), nodes)}'.strip())
+    return '\n'.join(x for x in lines if x)[:MAX_TEXT]
+
+
+def map_text(index, nodes, flows):
+    """What the map says, for search: every node's title and text, then the flows."""
+    lines = [index['title']]
+    for nid, n in nodes.items():
+        lines.append(f'{n["title"]}（{nid}） {plain(n.get("text", ""), nodes)}'.strip())
+    lines += [flow_text(f, nodes) for f in flows]
+    return '\n'.join(lines)[:MAX_TEXT]
+
+
+def own_rev():
+    """MyAtlas's own commit, when it is a git checkout."""
+    try:
+        return subprocess.run(['git', '-C', str(HERE), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def set_file(project, index, nodes, flows):
+    """artifact-set.json: the map and its films as pages of one set, so `artifact publish build/atlas` makes each a
+    page of its own (the films under the map) and publishing again updates the same pages."""
+    rev, mine = stamp(project.root), own_rev()
+    source = {'repo': project.root.name, 'generator': f'MyAtlas {mine}' if mine else 'MyAtlas'}
+    if rev:
+        source['commit'] = rev.split('+')[0]
+        if rev.endswith('+dirty'):
+            source['dirty'] = True
+    pages = [{'key': 'map', 'title': index['title'], 'entry': 'index.html', 'text': map_text(index, nodes, flows)}]
+    for f in flows:
+        pages.append({'key': f'film/{f["id"]}', 'title': f'{f["tab"]}（流れの動画）', 'description': f.get('title') or f['tab'],
+                      'entry': f'film/{f["id"]}.html', 'parent': 'map', 'text': flow_text(f, nodes)})
+    return {'set': 'atlas', 'title': index['title'], 'source': source, 'pages': pages}
+
+
 def films(project, out_dir, only=None, back=None):
     """Write a film of each flow (or of those named) into out_dir. back is the map's page, relative to out_dir."""
     rep = Report()

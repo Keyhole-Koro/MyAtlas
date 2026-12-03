@@ -61,6 +61,12 @@ def build(project, out, films=True):
     out.write_text(text, encoding='utf-8')
     print(f'wrote {project.rel(out)} ({n} nodes, {f} flows, {p} papers)')
     if films:
-        from .film import films as write_films
-        return write_films(project, out.parent / 'film', back='../index.html')
+        from .film import films as write_films, set_file
+        code = write_films(project, out.parent / 'film', back='../index.html')
+        if code == 0 and out.name == 'index.html':
+            # The map and its films, as one set for `artifact publish <dir>`.
+            index, _layers, nodes, flows, _papers = load(project, Report())
+            (out.parent / 'artifact-set.json').write_text(json.dumps(set_file(project, index, nodes, flows), ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+            print(f'wrote {project.rel(out.parent / "artifact-set.json")} (the map and {len(flows)} films as one set)')
+        return code
     return 0
