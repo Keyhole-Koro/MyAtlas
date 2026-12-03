@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 
 from .build import build
+from .film import films
 from .check import load
 from .project import Project, Report
 
@@ -16,6 +17,9 @@ def parser():
     commands.add_parser('check', help='report what no longer matches; exit 1 on an error')
     page = commands.add_parser('build', help='write the viewer, one HTML page')
     page.add_argument('out', type=Path, nargs='?', help='default: ROOT/build/atlas/index.html')
+    film = commands.add_parser('film', help='write each flow as a page that plays its steps, one page per flow')
+    film.add_argument('out', type=Path, nargs='?', help='the directory (default: ROOT/build/atlas/film)')
+    film.add_argument('--flow', action='append', help='only this flow (may repeat)')
     return root
 
 
@@ -29,4 +33,6 @@ def main(argv=None):
         load(project, rep)
         rep.show()
         return 1 if rep.errors() else 0
+    if args.command == 'film':
+        return films(project, args.out or project.root / 'build' / 'atlas' / 'film', args.flow)
     return build(project, args.out or project.root / 'build' / 'atlas' / 'index.html')

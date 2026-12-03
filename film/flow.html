@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__FILM_TITLE__</title>
+<style>
+/* ---- Tokens: the map's (viewer.html), so a film looks like the map it plays ---- */
+:root {
+  color-scheme: light;
+  --bg: #f8f8f7; --surface: #ffffff; --surface-2: #f1f1ef;
+  --text: #1a1a19; --text-2: #5f5e5a; --text-3: #8b8a85;
+  --border: #e4e3df; --border-strong: #cfcdc7;
+  --accent: #2f5bd3; --accent-text: #ffffff; --accent-soft: #e8eefc;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono", monospace;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5rem; --text-2xl: 2rem;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --radius: 10px; --radius-sm: 6px;
+  --l-app: #eb6834; --l-lib: #1baf7a; --l-os: #eda100; --l-kernel: #e87ba4; --l-emu: #008300;
+  --app-t0: #fef4f1; --app-t1: #fdede7; --lib-t0: #eff9f6; --lib-t1: #e4f5ef; --os-t0: #fef8ed; --os-t1: #fdf4e0;
+  --kernel-t0: #fdf6f9; --kernel-t1: #fceff4; --emu-t0: #edf6ed; --emu-t1: #e0f0e0;
+  /* who runs: the map's three colours (its lens 「色：誰が走っているか」); text on a chip of that colour */
+  --c-app: var(--l-emu); --c-svc: var(--l-os); --c-irq: var(--l-kernel);
+  --on-app: #ffffff; --on-svc: #1a1a19; --on-irq: #1a1a19;
+  --c-app-t: #106b07; --c-svc-t: #8b5500; --c-irq-t: #a8336a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141413; --surface: #1c1c1b; --surface-2: #262624;
+    --text: #ecebe8; --text-2: #a9a8a2; --text-3: #75746f;
+    --border: #2f2f2c; --border-strong: #42413d;
+    --accent: #7c9dff; --accent-text: #0e1220; --accent-soft: #1d2540;
+    --l-app: #d95926; --l-lib: #199e70; --l-os: #c98500; --l-kernel: #d55181; --l-emu: #008300;
+    --app-t0: #2f221c; --app-t1: #38251d; --lib-t0: #1c2924; --lib-t1: #1c3028; --os-t0: #2d2618; --os-t1: #362c17;
+    --kernel-t0: #2e2125; --kernel-t1: #38242a; --emu-t0: #192618; --emu-t1: #182b17;
+    --on-app: #ffffff; --on-svc: #141413; --on-irq: #141413;
+    --c-app-t: #67cd87; --c-svc-t: #f3a949; --c-irq-t: #f08cb8;
+  }
+}
+@media (max-width: 640px) { :root { --text-xl: 1.375rem; --text-2xl: 1.625rem; } }
+
+/* ---- Base ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--text-md)/1.8 var(--font-sans); }
+main { max-width: 1200px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-8); }
+h1 { font-size: var(--text-2xl); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-3); }
+h2 { font-size: var(--text-lg); line-height: 1.45; font-weight: 650; margin: var(--space-7) 0 var(--space-3); }
+p { margin: 0 0 1em; max-width: 40em; }
+.lead { font-size: var(--text-lg); line-height: 1.6; color: var(--text-2); max-width: 40em; margin-bottom: var(--space-4); }
+a { color: var(--accent); }
+code { font: var(--text-sm)/1.5 var(--font-mono); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.mono { font-family: var(--font-mono); }
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.figure { margin: var(--space-5) 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); }
+.figure figcaption { font-size: var(--text-sm); color: var(--text-2); margin-top: var(--space-3); }
+.badge { display: inline-block; font-size: var(--text-xs); font-weight: 600; line-height: 1.6; padding: 1px var(--space-2); border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.badge.accent { background: var(--accent-soft); color: var(--accent); }
+.badge.run { color: var(--k-on); background: var(--k); }
+button { font: inherit; font-size: var(--text-sm); font-weight: 600; padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); min-width: 6.5em; }
+button:focus-visible, input:focus-visible, select:focus-visible, li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select { font: inherit; font-size: var(--text-sm); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+details { margin-top: var(--space-7); border-top: 1px solid var(--border); padding-top: var(--space-4); }
+summary { cursor: pointer; font-weight: 600; }
+details ul { padding-left: 1.2em; } details li { margin: var(--space-2) 0; max-width: 46em; }
+footer { margin-top: var(--space-6); font-size: var(--text-sm); color: var(--text-2); }
+.r-app { --k: var(--c-app); --k-t: var(--c-app-t); --k-on: var(--on-app); }
+.r-svc { --k: var(--c-svc); --k-t: var(--c-svc-t); --k-on: var(--on-svc); }
+.r-irq { --k: var(--c-irq); --k-t: var(--c-irq-t); --k-on: var(--on-irq); }
+
+/* ---- The map, as the map draws it ---- */
+svg.map { display: block; width: 100%; height: auto; min-width: 900px; font-family: var(--font-sans); }
+.band-0 { fill: var(--surface); } .band-1 { fill: var(--surface-2); }
+.band-0.t-app { fill: var(--app-t0); } .band-1.t-app { fill: var(--app-t1); }
+.band-0.t-lib { fill: var(--lib-t0); } .band-1.t-lib { fill: var(--lib-t1); }
+.band-0.t-os { fill: var(--os-t0); } .band-1.t-os { fill: var(--os-t1); }
+.band-0.t-kernel { fill: var(--kernel-t0); } .band-1.t-kernel { fill: var(--kernel-t1); }
+.band-0.t-emu { fill: var(--emu-t0); } .band-1.t-emu { fill: var(--emu-t1); }
+.s-app { fill: var(--l-app); background: var(--l-app); } .s-lib { fill: var(--l-lib); background: var(--l-lib); }
+.s-os { fill: var(--l-os); background: var(--l-os); } .s-kernel { fill: var(--l-kernel); background: var(--l-kernel); }
+.s-emu { fill: var(--l-emu); background: var(--l-emu); }
+.band-line { stroke: var(--border-strong); stroke-width: 1; }
+.lane-line { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 5; }
+.band-name { fill: var(--text); font-size: 14px; font-weight: 650; }
+.band-sub { fill: var(--text-2); font-size: 12px; }
+.band-empty { fill: var(--text-2); font-size: 12px; }
+.region rect { fill: none; stroke: var(--text-2); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.region text { fill: var(--text-2); font-size: 12px; paint-order: stroke; stroke-width: 6px; stroke-linejoin: round; stroke: var(--surface); }
+.region.r-app rect, .region.r-svc rect, .region.r-irq rect { stroke: var(--k); }
+.region.on rect { stroke-width: 2.6; stroke-dasharray: none; fill: color-mix(in srgb, var(--k) 4%, transparent); }
+.region.on text { fill: var(--k-t); font-weight: 700; }
+.box .body { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+.box .back { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1.5; }
+.box.k-hw .body { stroke-width: 2.5; }
+.box .title { fill: var(--text); font-size: 14px; font-weight: 650; font-family: var(--font-mono); }
+.box .title.ja { font-family: var(--font-sans); }
+.box .ns { fill: var(--text-2); font-size: 12px; font-family: var(--font-mono); }
+.box .sub { fill: var(--text-2); font-size: 12px; }
+.slot rect { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
+.slot text { fill: var(--text); font-size: 12px; font-family: var(--font-mono); }
+.slot.full rect { fill: color-mix(in srgb, var(--k, var(--text-3)) 22%, var(--surface)); stroke: var(--k, var(--text-2)); }
+.box.lit .body { stroke: var(--k, var(--accent)); stroke-width: 3; }
+.box.lit .back { stroke: var(--k, var(--accent)); }
+.edge .line { fill: none; stroke: var(--text-2); stroke-width: 1.6; }
+.edge.k-syscall .line { stroke-width: 2.4; }
+.edge.k-return .line { stroke-dasharray: 7 4; }
+.edge.k-signal .line { stroke-dasharray: 0.5 5; stroke-linecap: round; stroke-width: 2.8; }
+.edge.k-msg .line { stroke-dasharray: 11 4 2 4; }
+.edge.now .line { stroke: var(--k, var(--text)); stroke-width: 3; }
+.edge.now.k-syscall .line { stroke-width: 4; }
+.edge .run { fill: none; stroke: var(--k, var(--text)); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0.01 18; opacity: 0; }
+.edge.now.live .run { opacity: 0.55; animation: run 0.8s linear infinite; }
+@keyframes run { to { stroke-dashoffset: -18; } }
+.pill circle { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5; }
+.pill text { fill: var(--text); font-size: 12px; font-weight: 700; }
+.pill.now circle { fill: var(--k, var(--text)); stroke: var(--k, var(--text)); }
+.pill.now text { fill: var(--k-on, var(--bg)); }
+.mk-fill { fill: var(--text-2); } .mk-open { fill: none; stroke: var(--text-2); stroke-width: 1.6; }
+.mk-dot { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.6; } .mk-gate { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.8; }
+.mk-app { fill: var(--c-app); stroke: var(--c-app); } .mk-svc { fill: var(--c-svc); stroke: var(--c-svc); } .mk-irq { fill: var(--c-irq); stroke: var(--c-irq); }
+.mk-ink { fill: var(--text); stroke: var(--text); }
+.mk-o.mk-app, .mk-o.mk-svc, .mk-o.mk-irq, .mk-o.mk-ink { fill: none; stroke-width: 1.8; }
+.mk-d.mk-app, .mk-d.mk-svc, .mk-d.mk-irq, .mk-d.mk-ink, .mk-g.mk-app, .mk-g.mk-svc, .mk-g.mk-irq, .mk-g.mk-ink { fill: var(--surface); stroke-width: 2; }
+/* the spotlight: what this step does not touch steps back; the steps before stay as a faint record */
+.spot { transition: opacity 0.3s; }
+.faded { opacity: 0.22; }
+.edge.done { opacity: 0.55; }
+.edge.todo, .pill.todo { opacity: 0.16; }
+/* the values on their way */
+.mv rect { fill: var(--k, var(--text-2)); stroke: var(--surface); stroke-width: 2; }
+.mv text { fill: var(--k-on, var(--bg)); }
+.mv .mn { font-family: var(--font-sans); font-size: 11px; font-weight: 600; opacity: 0.85; }
+.mv .mval { font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+.bolt { fill: var(--k, var(--text)); }
+
+/* ---- Who is running: the contexts of the flow, the current one filled ---- */
+.runs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.runs .lbl { color: var(--text-2); margin-right: var(--space-1); }
+.runs .rp { display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--space-3); border-radius: 999px; border: 1.5px solid var(--k, var(--border-strong)); color: var(--text-2); background: var(--surface); transition: background-color 0.25s, color 0.25s; white-space: nowrap; }
+.runs .rp i { width: 9px; height: 9px; border-radius: 50%; background: var(--k, var(--text-3)); flex: none; }
+.runs .rp.k i { border-radius: 2px; background: repeating-linear-gradient(45deg, var(--k) 0 2px, transparent 2px 4px); outline: 1.5px solid var(--k); }
+.runs .rp.on { background: var(--k); color: var(--k-on); font-weight: 650; }
+.runs .rp.on i { background: var(--k-on); outline-color: var(--k-on); }
+.runs .rp.none.on { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+@media (max-width: 640px) { .runs .rp, .badge { white-space: normal; } }
+
+/* ---- The film: the stage stays on the screen while the page scrolls the steps by (as the circuit page) ---- */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.toolbar input[type=range] { flex: 1 1 200px; accent-color: var(--accent); min-width: 160px; }
+.clock { font-size: var(--text-sm); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clock b { color: var(--text); font-weight: 650; }
+.film .stage { margin: var(--space-5) 0; }
+.film .rail, .film .hint { display: none; }
+.film .map-wrap { position: relative; margin-top: var(--space-2); }
+.now { background: var(--surface-2); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
+.now p { margin: 0; max-width: none; }
+.now-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); margin-bottom: var(--space-1); }
+.headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: var(--text-lg); font-weight: 650; line-height: 1.5; }
+.headline .no { display: inline-flex; align-items: center; justify-content: center; min-width: 1.7em; height: 1.7em; border-radius: 999px; background: var(--k, var(--text)); color: var(--k-on, var(--bg)); font-size: var(--text-sm); font-weight: 700; }
+.headline .ends { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600; color: var(--text-2); }
+.headline .data { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600; color: var(--k-t, var(--text)); }
+.badges { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; font-size: var(--text-sm); }
+.film.pinned { width: min(calc(100vw - 48px), 1500px); margin-left: calc((100% - min(calc(100vw - 48px), 1500px)) / 2); }
+.film.pinned .stage { position: sticky; top: var(--space-2); height: calc(100svh - 2 * var(--space-2)); margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 168px; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
+.film.pinned .toolbar { grid-column: 1 / -1; margin: 0; }
+.film.pinned .runs { grid-column: 1 / -1; }
+.film.pinned .map-wrap { grid-column: 1; grid-row: 3; min-height: 0; overflow: hidden; margin: 0; }
+.film.pinned svg.map { min-width: 0; width: 100%; height: 100%; }
+.film.pinned .rail { display: block; grid-column: 2; grid-row: 3; position: relative; }
+.film.pinned .now { grid-column: 1 / -1; grid-row: 4; margin: 0; padding: var(--space-2) var(--space-4); min-height: 5.6em; }
+.film.pinned .hint { display: block; position: absolute; left: 50%; bottom: var(--space-2); transform: translateX(-50%); margin: 0; padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: var(--text-sm); font-weight: 600; transition: opacity 0.3s; }
+.film.pinned .stage:not(.at-start) .hint { opacity: 0; }
+.rail-track { position: absolute; top: var(--space-2); bottom: var(--space-2); right: var(--space-2); width: 24px; cursor: pointer; }
+.rail-track::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--border-strong); border-radius: 1px; }
+.rail-fill { position: absolute; left: 11px; top: 0; width: 2px; background: var(--accent); border-radius: 1px; }
+.rail-tick { position: absolute; left: 8px; width: 8px; height: 1px; background: var(--border-strong); }
+.rail-tick.major { left: 5px; width: 14px; background: var(--text-3); }
+.rail-dot { position: absolute; left: 6px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); }
+.rail-now, .rail-tip { position: absolute; right: 44px; transform: translateY(-50%); white-space: nowrap; font-size: var(--text-xs); line-height: 1.4; }
+.rail-now { color: var(--accent); font-weight: 700; }
+.rail-tip { background: var(--text); color: var(--bg); padding: 2px var(--space-2); border-radius: 4px; pointer-events: none; z-index: 1; }
+
+/* ---- The steps, listed ---- */
+ol.steps { list-style: none; padding: 0; margin: var(--space-4) 0; display: grid; gap: var(--space-2); max-width: 60em; }
+ol.steps li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-4); cursor: pointer; }
+ol.steps li:hover { border-color: var(--border-strong); }
+ol.steps li.cur { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+ol.steps .n { font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+ol.steps .v { font-weight: 650; }
+ol.steps .e { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-2); }
+ol.steps p { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-2); }
+ol.steps li.alt { cursor: default; border-style: dashed; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="lead" id="lead"></p>
+<div class="film" id="film">
+<figure class="figure stage" id="stage">
+  <div class="toolbar">
+    <button type="button" id="b-first">最初へ</button>
+    <button type="button" id="b-prev">戻る</button>
+    <button type="button" id="b-play" class="primary">再生</button>
+    <button type="button" id="b-next">進む</button>
+    <select id="speed" aria-label="再生の速さ"><option value="1.6">ゆっくり</option><option value="0.9" selected>ふつう</option><option value="0.45">はやく</option></select>
+    <input type="range" id="slider" min="0" value="0" aria-label="再生の位置">
+    <span class="clock" id="clock"></span>
+  </div>
+  <div class="runs" id="runs" aria-label="いま CPU で走っているもの"></div>
+  <div class="map-wrap scroll-x"><svg class="map" id="map" role="img"></svg><p class="hint" aria-hidden="true">↓ スクロールで進みます</p></div>
+  <div class="rail" id="rail" aria-hidden="true"></div>
+  <div class="now"><div class="now-top"><div class="headline" id="headline"></div><div class="badges" id="badges"></div></div><p id="now-text"></p></div>
+</figure>
+</div>
+<h2>手順</h2>
+<ol class="steps" id="steps"></ol>
+<details>
+<summary>作り方と出典</summary>
+<ul id="sources"></ul>
+</details>
+</main>
+<script type="application/json" id="film-data">__FILM_DATA__</script>
+<script>
+__FILM_SCRIPT__
+</script>
+</body>
+</html>

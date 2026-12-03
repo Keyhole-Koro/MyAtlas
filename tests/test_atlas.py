@@ -15,6 +15,7 @@ from myatlas import code_mylang, code_rust  # noqa: E402
 from myatlas.build import build, page  # noqa: E402
 from myatlas.check import field_matches, load  # noqa: E402
 from myatlas.cli import main  # noqa: E402
+from myatlas.film import match  # noqa: E402
 from myatlas.project import Project, Report  # noqa: E402
 from myatlas.traces import load_traces  # noqa: E402
 
@@ -524,6 +525,27 @@ class CliTest(unittest.TestCase):
         self.assertIn('wrote build/atlas/index.html (6 nodes, 1 flows, 1 papers)', out)
         self.assertIn('<title>小さな地図</title>', (self.fx.root / 'build' / 'atlas' / 'index.html').read_text(encoding='utf-8'))
 
+    def test_build_writes_a_film_of_each_flow_and_links_it(self):
+        code, out, _ = self.run_main('build')
+        self.assertEqual(code, 0)
+        self.assertIn('wrote build/atlas/film/send.html (1 steps)', out)
+        film = (self.fx.root / 'build' / 'atlas' / 'film' / 'send.html').read_text(encoding='utf-8')
+        self.assertNotIn('__FILM_', film)
+        data = json.loads(film.split('<script type="application/json" id="film-data">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual((data['flow']['id'], data['map']), ('send', '../index.html#flow=send'))
+        self.assertIn('function autoLayout(', film)
+        viewer = (self.fx.root / 'build' / 'atlas' / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('__ATLAS_LAYOUT__', viewer)
+        self.assertIn('function autoLayout(', viewer)
+        self.assertIn('"films":{"send":"film/send.html"}', viewer)
+
+    def test_film_writes_only_the_flows_named(self):
+        code, _, _ = self.run_main('film', str(self.fx.root / 'films'), '--flow', 'send')
+        self.assertEqual(code, 0)
+        self.assertTrue((self.fx.root / 'films' / 'send.html').is_file())
+        code, out, _ = self.run_main('film', str(self.fx.root / 'films'), '--flow', 'nope')
+        self.assertEqual((code, out.strip().splitlines()[-1]), (1, 'no such flow: nope'))
+
     def test_build_writes_no_page_on_an_error(self):
         self.fx.edit('docs/atlas/flows/send.md', '1. app → push', '1. app → pull')
         code, _, _ = self.run_main('build', str(self.fx.root / 'out.html'))
@@ -535,6 +557,16 @@ class CliTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as stop:
             self.run_main('check')
         self.assertEqual(str(stop.exception), f'{self.fx.docs / "atlas.md"} does not exist')
+
+
+class FilmTest(unittest.TestCase):
+    def test_a_step_takes_the_next_event_at_its_far_box(self):
+        flow = {'boxes': [{'id': 'a', 'node': 'n.a'}, {'id': 'b', 'node': 'n.b'}],
+                'steps': [{'kind': 'call', 'from': 'a', 'to': 'b'}, {'kind': 'return', 'from': 'b', 'to': 'a'},
+                          {'kind': 'call', 'from': 'a', 'to': 'b', 'alt': {'when': '満杯'}}]}
+        trace = {'events': [{'seq': 1, 'instr': 10, 'ev': 'enter', 'n': 'n.a'}, {'seq': 2, 'instr': 20, 'ev': 'enter', 'n': 'n.b'},
+                            {'seq': 3, 'instr': 30, 'ev': 'enter', 'n': 'n.a'}, {'seq': 4, 'instr': 40, 'ev': 'exit', 'n': 'n.a'}]}
+        self.assertEqual([s and s['instr'] for s in match(flow, trace)], [20, 40, None])
 
 
 if __name__ == '__main__':

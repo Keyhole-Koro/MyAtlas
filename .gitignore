@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+circuit/site/
+circuit/obj/
+circuit/prog.bin
+circuit/shots/
+node_modules

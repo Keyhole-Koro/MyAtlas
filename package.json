@@ -1,0 +1,8 @@
+{
+  "name": "myatlas-pages",
+  "private": true,
+  "description": "Browser checks for the pages MyAtlas writes: the films (film/check.js) and the circuit page (circuit/tests)",
+  "devDependencies": {
+    "playwright-core": "^1.56.1"
+  }
+}

@@ -9,7 +9,9 @@ from .project import Report
 from .traces import load_traces
 
 TEMPLATE = Path(__file__).resolve().parents[1] / 'viewer.html'
-PLACES = ('__ATLAS_DATA__', '__ATLAS_TITLE__', '__ATLAS_DOCS__')
+# The map's geometry, which the films share (layout.js); the viewer takes it in where it says __ATLAS_LAYOUT__.
+LAYOUT = Path(__file__).resolve().parents[1] / 'layout.js'
+PLACES = ('__ATLAS_DATA__', '__ATLAS_TITLE__', '__ATLAS_DOCS__', '__ATLAS_LAYOUT__')
 
 
 def public(obj):
@@ -21,14 +23,16 @@ def public(obj):
     return obj
 
 
-def page(project, rep, template=TEMPLATE):
-    """The viewer's HTML, or None when the map has errors."""
+def page(project, rep, template=TEMPLATE, films=False):
+    """The viewer's HTML, or None when the map has errors. With films, each flow links to its film (film/<flow>.html)."""
     index, layers, nodes, flows, papers = load(project, rep)
     if rep.errors():
         return None
     traces = load_traces(project, nodes, rep)
     data = {'title': index['title'], 'docs': project.rel(project.docs), 'how': index['how'], 'layers': layers,
             'nodes': public(nodes), 'flows': public(flows), 'papers': public(papers), 'traces': traces}
+    if films:
+        data['films'] = {f['id']: f'film/{f["id"]}.html' for f in flows}
     text = Path(template).read_text(encoding='utf-8')
     missing = [p for p in PLACES if p not in text]
     if missing:
@@ -37,15 +41,17 @@ def page(project, rep, template=TEMPLATE):
     # Every < as \u003c: the same string to the script, and nothing in it the HTML parser can take for
     # </script> or <!--, which would end or swallow the script element.
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
-    values = {'__ATLAS_DATA__': blob, '__ATLAS_TITLE__': html.escape(index['title']), '__ATLAS_DOCS__': html.escape(data['docs'])}
+    values = {'__ATLAS_DATA__': blob, '__ATLAS_TITLE__': html.escape(index['title']), '__ATLAS_DOCS__': html.escape(data['docs']),
+              '__ATLAS_LAYOUT__': LAYOUT.read_text(encoding='utf-8')}
     # One pass, so a title or docs path that spells a placeholder stays text.
     text = re.sub('|'.join(PLACES), lambda m: values[m.group(0)], text)
     return text, (len(nodes), len(flows), len(papers))
 
 
-def build(project, out):
+def build(project, out, films=True):
+    """The viewer, and beside it a film of each flow (film/), which the viewer links to."""
     rep = Report()
-    result = page(project, rep)
+    result = page(project, rep, films=films)
     rep.show()
     if result is None:
         return 1
@@ -54,4 +60,7 @@ def build(project, out):
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding='utf-8')
     print(f'wrote {project.rel(out)} ({n} nodes, {f} flows, {p} papers)')
+    if films:
+        from .film import films as write_films
+        return write_films(project, out.parent / 'film', back='../index.html')
     return 0
