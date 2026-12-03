@@ -1,0 +1,80 @@
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="m-off" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-on" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-off2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-on2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-dma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-ink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-ink2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-addr" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-alu" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-data" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="m-inst" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+</svg>
+<main>
+<h1>MyComputer の回路</h1>
+<p class="lead">CPU はバス 1 本でメモリと I/O レジスタにつながり、行き先は物理アドレスで決まります。回路（Verilog）になっているのは CPU コアだけで、MMU・割り込み・デバイスはエミュレーターの Rust で動いています。</p>
+
+<figure class="figure" id="machine-fig">
+  <div class="scroll-x"><svg class="dia machine" id="machine" viewBox="0 0 1120 560" role="img" aria-label="マシン全体：CPU が MMU を通ってバスにつながり、バスの上に RAM・ROM・VRAM、下に I/O レジスタの 12 の箱が並ぶ"></svg></div>
+  <div class="legend">
+    <span><svg width="30" height="16" aria-hidden="true"><rect class="lg-rtl" x="1" y="1" width="28" height="14" rx="3"/></svg>回路（cpu.v）がある</span>
+    <span><svg width="30" height="16" aria-hidden="true"><rect class="lg-sim" x="1" y="1" width="28" height="14" rx="3"/></svg>エミュレーター（Rust）だけ</span>
+    <span><svg width="30" height="16" aria-hidden="true"><path class="lg-dma" d="M1,8 H28"/></svg>DMA：CPU を通らずにメモリを読み書きする</span>
+    <span><svg width="40" height="18" aria-hidden="true"><rect class="lg-irq" x="1" y="1" width="38" height="16" rx="8"/><text class="lg-irq-t" x="20" y="13" text-anchor="middle">IRQ n</text></svg>割り込みの CAUSE のビット n を立てる</span>
+  </div>
+  <div class="detail" id="detail" aria-live="polite"></div>
+  <figcaption>マシン全体。箱を押すと、そのレジスタと役目が出ます。アドレスとコメントは <code>runtime/MyEmulator/src/constants.rs</code> から抜き出しました。</figcaption>
+</figure>
+
+<h2 id="cpu">CPU の中を 1 クロックずつ</h2>
+<p>下のプログラムを Verilator で <code>cpu.v</code> に実行させた、<span id="n-cycles"></span> クロックの記録です。スクロールすると CPU コアの箱が開き、1 クロックずつ進みます。そのクロックで使う部品だけが明るくなり、値の札が線の上を動いて、クロックの終わりにレジスタへ入ります。初めて出てくる命令は、小さな段に分けて説明します。</p>
+<div class="film" id="film">
+<figure class="figure stage" id="cpu-fig">
+  <div class="toolbar">
+    <button type="button" id="b-first">最初へ</button>
+    <button type="button" id="b-prev">戻る</button>
+    <button type="button" id="b-play" class="primary">再生</button>
+    <button type="button" id="b-next">進む</button>
+    <select id="speed" aria-label="再生の速さ"><option value="1.2">ゆっくり</option><option value="0.7" selected>ふつう</option><option value="0.3">はやく</option></select>
+    <input type="range" id="slider" min="0" value="0" aria-label="再生の位置">
+    <span class="clock" id="clock"></span>
+  </div>
+  <div class="dp-wrap scroll-x"><svg class="dia dp" id="dp" viewBox="0 0 1120 600" role="img" aria-label="cpu.v の中：状態機械、命令の分解、レジスタ、ALU、次の PC、書き戻し、バスへ出す値と、外のメモリと UART。値の札が線の上を動く"></svg><p class="hint" aria-hidden="true">↓ スクロールで進みます</p></div>
+  <div class="rail" id="rail" aria-hidden="true"></div>
+  <div class="now"><div class="now-top"><div class="formula" id="formula"></div><div class="badges" id="now-head"></div></div><p id="now-text"></p></div>
+</figure>
+</div>
+<figure class="figure">
+  <div class="scroll-x"><table class="data prog"><thead><tr><th>アドレス</th><th></th><th>命令</th><th>すること</th></tr></thead><tbody id="prog"></tbody></table></div>
+  <figcaption>動かしたプログラム。行を押すと、その命令を実行するクロックへ飛びます。記録は cpu.v（MyVerilator 952c50d）を Verilator 5.046 で C++ にして動かし、クロックごとに状態・レジスタ・バス・内部の線（val1、add_res、pc_next など）を書き出したもので、札の値もその記録の値です。← → キーでも進めます。</figcaption>
+</figure>
+
+<h2 id="scope">回路になっている範囲</h2>
+<ul class="status" id="status"></ul>
+
+<details>
+<summary>作り方と出典</summary>
+<ul>
+  <li>マシン全体の図：アドレス・レジスタ名・コメントは <code>constants.rs</code>、命令表は <code>instruction.rs</code>、画面の大きさは <code>config/hardware.conf</code> からスクリプトで抜き出しました（MyEmulator 2532a7e）。</li>
+  <li>CPU の記録：<code>cpu.v</code> をそのまま Verilator で C++ にし、テストベンチがクロックごとに状態、13 本のレジスタ、バスの信号、内部の線を JSON に書き出しました。光る線は、その記録と <code>cpu.v</code> の case 文から決めています。</li>
+  <li>動き：札の値はすべて記録の値です。1 クロックの中で札が動く順番（メモリ → 解読 → レジスタ読み出し → ALU → 書き戻し）は <code>cpu.v</code> の case 文に合わせましたが、クロックの中の時間の配分は見やすさのためで、回路の遅延ではありません。再生のしくみ（スクロールで再生位置が決まり、飛ばすと滑らかに追いつく）は、図に依らない部品 <code>film.js</code> にしてあります。</li>
+  <li>説明：初めて出てくる命令を段に分ける位置と、図の下の式・文はページの側で書いたものです。そこに出る数はどれも記録の値です。そのクロックで使わない部品を薄くするのも、記録と <code>cpu.v</code> の case 文から決めています。</li>
+  <li>プログラムの 17 語は <code>hardware/verilator/tests/run_tests.py</code> のエンコーダで作りました。</li>
+  <li>テストベンチのメモリの置き方は実機と違います。0x2000_0000 から 64 KB にプログラム、0x7FFF_F000 から 4 KB がスタック、0x2400_0000 は UART の送信だけです。</li>
+  <li>部品の数は Yosys 0.71 で数えました。RTL の部品は <code>proc</code> と <code>opt</code> の後、ゲートは <code>synth -noabc</code> と <code>opt -full</code> の後（論理の最小化の前）の数です。</li>
+</ul>
+</details>
+<footer>MyComputer 73e9d2f（MyEmulator 2532a7e、MyVerilator 952c50d）の時点の図です。</footer>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script type="application/json" id="trace">__TRACE__</script>
+<script type="application/json" id="listing">__LISTING__</script>
+<script>
+__SCRIPT__
+</script>
+</body>
+</html>

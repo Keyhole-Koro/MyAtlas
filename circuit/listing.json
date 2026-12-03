@@ -1,0 +1,121 @@
+[
+ {
+  "addr": 536870912,
+  "word": 2502950911,
+  "asm": "lui sp, 0xFFFFF",
+  "note": "sp に上位 21 ビットを入れる",
+  "label": null
+ },
+ {
+  "addr": 536870916,
+  "word": 1696598000,
+  "asm": "addis sp, 0x7F0",
+  "note": "下位を足して sp = 0x7FFFFFF0",
+  "label": null
+ },
+ {
+  "addr": 536870920,
+  "word": 136314880,
+  "asm": "movi r1, 0",
+  "note": "数える変数",
+  "label": null
+ },
+ {
+  "addr": 536870924,
+  "word": 140509187,
+  "asm": "movi r3, 3",
+  "note": "回数",
+  "label": null
+ },
+ {
+  "addr": 536870928,
+  "word": 1679818753,
+  "asm": "addis r1, 1",
+  "note": "r1 を 1 増やす",
+  "label": "loop"
+ },
+ {
+  "addr": 536870932,
+  "word": 1811939360,
+  "asm": "call print",
+  "note": "LR に戻り先を入れて print へ",
+  "label": null
+ },
+ {
+  "addr": 536870936,
+  "word": 472055808,
+  "asm": "cmp r1, r3",
+  "note": "r1 − r3 の結果でフラグを立てる",
+  "label": null
+ },
+ {
+  "addr": 536870940,
+  "word": 1207959540,
+  "asm": "jl loop",
+  "note": "r1 < r3 なら loop へ戻る",
+  "label": null
+ },
+ {
+  "addr": 536870944,
+  "word": 1344274432,
+  "asm": "push r1",
+  "note": "sp を 4 減らし、そこへ r1 を書く",
+  "label": null
+ },
+ {
+  "addr": 536870948,
+  "word": 144703495,
+  "asm": "movi r5, 7",
+  "note": "",
+  "label": null
+ },
+ {
+  "addr": 536870952,
+  "word": 2292776960,
+  "asm": "swp r5, [sp]",
+  "note": "r5 と [sp] を一度に入れ替える",
+  "label": null
+ },
+ {
+  "addr": 536870956,
+  "word": 1417674752,
+  "asm": "pop r4",
+  "note": "[sp] を r4 へ読み、sp を 4 戻す",
+  "label": null
+ },
+ {
+  "addr": 536870960,
+  "word": 4227858432,
+  "asm": "halt",
+  "note": "止まる",
+  "label": null
+ },
+ {
+  "addr": 536870964,
+  "word": 146800688,
+  "asm": "movi r6, 0x30",
+  "note": "文字 0 のコード",
+  "label": "print"
+ },
+ {
+  "addr": 536870968,
+  "word": 348192768,
+  "asm": "add r6, r1",
+  "note": "0x30 + r1 で数字の文字にする",
+  "label": null
+ },
+ {
+  "addr": 536870972,
+  "word": 1556086784,
+  "asm": "out 0, r6",
+  "note": "UART へ 1 文字送る",
+  "label": null
+ },
+ {
+  "addr": 536870976,
+  "word": 84672512,
+  "asm": "mov pc, lr",
+  "note": "呼んだところへ戻る",
+  "label": null
+ }
+]
