@@ -3,7 +3,8 @@ import argparse
 from pathlib import Path
 
 from .build import build
-from .film import films
+from .film import check_films, films
+from .pages import check_pages
 from .check import load
 from .project import Project, Report
 
@@ -30,7 +31,9 @@ def main(argv=None):
         raise SystemExit(f'{project.index} does not exist')
     if args.command == 'check':
         rep = Report()
-        load(project, rep)
+        _index, _layers, nodes, flows, _papers = load(project, rep)
+        check_films(project, flows, nodes, rep)
+        check_pages(project, rep)
         rep.show()
         return 1 if rep.errors() else 0
     if args.command == 'film':

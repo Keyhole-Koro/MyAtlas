@@ -19,6 +19,8 @@ class Project:
         self.docs = Path(docs).resolve() if docs else self.root / 'docs' / 'atlas'
         self.index = self.docs / 'atlas.md'
         self.traces = self.docs / 'traces'
+        self.films = self.docs / 'films'
+        self.pages = self.docs / 'pages'
         self._files = {}
 
     def rel(self, path):

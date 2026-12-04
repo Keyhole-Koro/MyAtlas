@@ -14,7 +14,9 @@ docs/atlas/
   flows/<flow>.md       a flow listed in atlas.md
   flows/<node>.md       the paper inside a node, named after it
   figures/*.svg         figures that nodes show
-  traces/*.json         recorded runs (see "Traces")
+  traces/*.json         recorded runs (see "Traces"), and beside one, <run>.frames/ (pictures of the screen)
+  films/<flow>/         a film drawn by hand for a flow: page.html and page.js (see "Films drawn by hand")
+  pages/<name>/         a page drawn by hand that belongs to no flow: page.html, page.js, data/
 ```
 
 The keywords are Japanese because the maps so far are; the reader matches them exactly.
@@ -193,6 +195,28 @@ A node whose `型` is `syscall NAME(…)` stands for the kernel's dispatch funct
 syscall runs: an entry lands on it when the interrupt that entered the kernel on that thread was
 NAME. The dispatch runs every syscall, so an entry under another one lands on no node and names its
 syscall.
+
+## Films drawn by hand
+
+Every flow gets a film made from its steps: boxes in their layers and chips that travel between
+them. A flow whose story has a shape of its own can have a film drawn for it instead, in
+`films/<flow>/`: `page.html` (the page, with `__FILM_TITLE__`, `__FILM_DATA__` and
+`__FILM_SCRIPT__` where the build puts them) and `page.js` (the figure and its steps; `film.js`
+runs before it, so it calls `createFilm`). The build gives it the flow, the run that goes through the
+flow most, with every event as recorded, and the pictures of the screen kept beside that run, and
+writes it where the flow's film would go, so it keeps the film's address in the set.
+
+The page draws the figure by hand but takes its numbers and their order from the run, and says
+at the top when the run no longer tells its story in that order.
+
+A page that explains a part of the system in a form of its own, and belongs to no flow, goes in
+`pages/<name>/`: `page.html` (with its own `<title>`, an optional `<meta name="description">`, and
+`__PAGE_DATA__` and `__PAGE_SCRIPT__`), `page.js` (run after `film.js`) and `data/`, the files
+something recorded from the system. The page is given each file in `data/` by its name: JSON parsed,
+pictures as data: URLs, anything else as text. The build writes `page/<name>.html` and puts it in
+the set under the map. The check reports a page without both files or without a title. The check reports a folder that
+is not named after a flow, a missing file, and each `enter('ns.fn')` or `exit('ns.fn')` in
+`page.js` that the run did not watch: the run was recorded again without it, or the code moved.
 
 ## What the check reports
 

@@ -3,7 +3,13 @@
 The boxes and lines are where the map puts them (layout.js, shared with viewer.html). A step sends what it
 passes from one box to the other; the context that runs it lights up. When a recorded run (traces/) went
 through the flow, each step also says how many instructions the run had executed when it got there.
+
+A flow can instead have a film drawn by hand for it, in films/<flow>/: page.html and page.js, with a figure
+shaped for that flow rather than boxes and lines. It is given the run that goes through the flow most, every
+event as recorded, and the pictures of the screen kept with the run, and it says itself where the run no
+longer tells its story. Its page takes the flow's place in the set, so its address stays the same.
 """
+import base64
 import html
 import json
 import re
@@ -12,7 +18,7 @@ from pathlib import Path
 
 from .build import public
 from .check import load
-from .project import Report
+from .project import Report, leaves
 from .traces import load_traces
 
 HERE = Path(__file__).resolve().parents[1]
@@ -51,18 +57,100 @@ def match(flow, trace):
     return out
 
 
-def trace_for(flow, traces):
-    """The run that reaches most of the flow's steps, if any reaches two."""
+def best_trace(flow, traces, least=2):
+    """(hits, run, steps) for the run that reaches most of the flow's steps, if any reaches `least`."""
     best = None
     for tr in traces:
         steps = match(flow, tr)
         hits = sum(1 for s in steps if s)
-        if hits >= 2 and (best is None or hits > best[0]):
+        if hits >= least and (best is None or hits > best[0]):
             best = (hits, tr, steps)
+    return best
+
+
+def trace_for(flow, traces):
+    """The run that reaches most of the flow's steps, if any reaches two."""
+    best = best_trace(flow, traces)
     if not best:
         return None
     _, tr, steps = best
     return {'title': tr.get('title', tr['id']), 'date': tr.get('date', ''), 'steps': steps}
+
+
+# ---- films drawn by hand ----
+
+HANDMADE_FILES = ('page.html', 'page.js')
+# What a hand-drawn film is given of each event: as recorded, but for what only MyProfiler reads.
+RAW_KEEP = ('seq', 'instr', 'clock', 'thread', 'program', 'fn', 'ev', 'cause', 'trap', 'syscall', 'service',
+            'interrupted', 'frame', 'method', 'from', 'unwound')
+# The functions a hand-drawn film looks for in its run: enter('ns.fn') and exit('ns.fn') in its page.js.
+USES = re.compile(r"""\b(?:enter|exit)\(\s*['"]([\w.]+)['"]\s*\)""")
+
+
+def handmade(project, flow_id):
+    """films/<flow>/, when a film has been drawn by hand for the flow."""
+    folder = project.films / flow_id
+    return folder if (folder / 'page.html').is_file() else None
+
+
+def raw_trace(project, trace_id):
+    return json.loads((project.traces / f'{trace_id}.json').read_text(encoding='utf-8'))
+
+
+def check_films(project, flows, nodes, rep, traces=None):
+    """Each films/<name>/ is a flow's, has both its files, and looks only for functions its run watched."""
+    if not project.films.is_dir():
+        return
+    by_id = {f['id']: f for f in flows}
+    for folder in sorted(p for p in project.films.iterdir() if p.is_dir()):
+        where = project.rel(folder)
+        if folder.name not in by_id:
+            rep.error(where, f'手描きの動画 {folder.name} の流れが無い（films/ の下の名前は流れの名前）')
+            continue
+        missing = [f for f in HANDMADE_FILES if not (folder / f).is_file()]
+        if missing:
+            rep.error(where, f'手描きの動画に {"、".join(missing)} が無い')
+            continue
+        if traces is None:
+            traces = load_traces(project, nodes, Report())
+        best = best_trace(by_id[folder.name], traces, least=1)
+        if not best:
+            rep.error(where, f'手描きの動画が再生する記録が無い（流れ {folder.name} を通る記録を traces/ に置く）')
+            continue
+        tid = best[1]['id']
+        watched = {w.get('fn') for w in raw_trace(project, tid).get('watched', []) if isinstance(w, dict)}
+        script = folder / 'page.js'
+        for no, line in enumerate(script.read_text(encoding='utf-8').splitlines(), 1):
+            for name in USES.findall(line):
+                if name not in watched:
+                    rep.error(f'{project.rel(script)}:{no}', f'記録 {tid} は {name} を見張っていない（記録を取り直すか、ページを直す）')
+
+
+def pictures(project, run):
+    """The pictures of the screen kept with a run (run.pictures.folder, beside the trace), as data: URLs."""
+    folder = (run.get('pictures') or {}).get('folder')
+    if not folder or leaves(folder):
+        return {}
+    path = project.traces / folder
+    return {p.stem: 'data:image/png;base64,' + base64.b64encode(p.read_bytes()).decode('ascii')
+            for p in sorted(path.glob('*.png'))} if path.is_dir() else {}
+
+
+def handmade_page(project, index, nodes, flow, traces, folder, back=None):
+    """films/<flow>/page.html with film.js and its page.js, given the flow, its run as recorded and the pictures."""
+    _, tr, _ = best_trace(flow, traces, least=1)
+    raw = raw_trace(project, tr['id'])
+    run = raw.get('run', {}) if isinstance(raw.get('run'), dict) else {}
+    trace = {'id': tr['id'], 'title': raw.get('title', tr['id']), 'date': raw.get('date', ''), 'build': raw.get('build', {}),
+             'run': run, 'threads': raw.get('threads', {}),
+             'watched': [w.get('fn') for w in raw.get('watched', []) if isinstance(w, dict)],
+             'events': [{k: e[k] for k in RAW_KEEP if k in e} for e in raw.get('events', []) if isinstance(e, dict)]}
+    data = {'title': index['title'], 'flow': public(flow), 'nodes': public(nodes_for(flow, nodes)), 'trace': trace,
+            'frames': pictures(project, run), 'map': f'{back}#flow={flow["id"]}' if back else None}
+    blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    script = '(() => {\n' + (HERE / 'film' / 'film.js').read_text(encoding='utf-8') + '\n' + (folder / 'page.js').read_text(encoding='utf-8') + '\n})();'
+    values = {'__FILM_DATA__': blob, '__FILM_TITLE__': html.escape(f'{flow["tab"]}（流れの動画）'), '__FILM_SCRIPT__': script}
+    return re.sub('|'.join(PLACES), lambda m: values[m.group(0)], (folder / 'page.html').read_text(encoding='utf-8'))
 
 
 def nodes_for(flow, nodes):
@@ -156,7 +244,10 @@ def films(project, out_dir, only=None, back=None):
         rep.show()
         return 1
     traces = load_traces(project, nodes, rep)
+    check_films(project, flows, nodes, rep, traces)
     rep.show()
+    if rep.errors():
+        return 1
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     rev = stamp(project.root)
@@ -166,6 +257,11 @@ def films(project, out_dir, only=None, back=None):
         return 1
     for f in chosen:
         out = out_dir / f'{f["id"]}.html'
+        folder = handmade(project, f['id'])
+        if folder:
+            out.write_text(handmade_page(project, index, nodes, f, traces, folder, back), encoding='utf-8')
+            print(f'wrote {project.rel(out)} (drawn by hand: {project.rel(folder)})')
+            continue
         out.write_text(page(project, index, layers, nodes, f, traces, rev, back), encoding='utf-8')
         print(f'wrote {project.rel(out)} ({sum(1 for s in f["steps"] if not s.get("alt"))} steps)')
     return 0

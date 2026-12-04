@@ -62,11 +62,18 @@ def build(project, out, films=True):
     print(f'wrote {project.rel(out)} ({n} nodes, {f} flows, {p} papers)')
     if films:
         from .film import films as write_films, set_file
+        from .pages import set_pages, write_pages
         code = write_films(project, out.parent / 'film', back='../index.html')
-        if code == 0 and out.name == 'index.html':
-            # The map and its films, as one set for `artifact publish <dir>`.
-            index, _layers, nodes, flows, _papers = load(project, Report())
-            (out.parent / 'artifact-set.json').write_text(json.dumps(set_file(project, index, nodes, flows), ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-            print(f'wrote {project.rel(out.parent / "artifact-set.json")} (the map and {len(flows)} films as one set)')
-        return code
+        index, _layers, nodes, flows, _papers = load(project, Report())
+        written = write_pages(project, index, out.parent / 'page', back='../index.html') if code == 0 else None
+        if written is None:
+            return 1
+        if out.name == 'index.html':
+            # The map, its films and the pages, as one set for `artifact publish <dir>`.
+            sets = set_file(project, index, nodes, flows)
+            sets['pages'] += set_pages(project)
+            (out.parent / 'artifact-set.json').write_text(json.dumps(sets, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+            more = f' and {written} pages' if written else ''
+            print(f'wrote {project.rel(out.parent / "artifact-set.json")} (the map, {len(flows)} films{more} as one set)')
+        return 0
     return 0

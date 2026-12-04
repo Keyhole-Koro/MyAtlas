@@ -546,6 +546,86 @@ class CliTest(unittest.TestCase):
         self.assertIn('アプリが列に入れる', sets['pages'][1]['text'])
         self.assertEqual(sets['source']['repo'], self.fx.root.name)
 
+    def hand_drawn(self, script):
+        """A film of the flow send drawn by hand, and a run through it with one picture of the screen."""
+        events = [{'seq': 0, 'ev': 'enter', 'fn': 'queue.push', 'thread': 1, 'program': 'app', 'instr': 5, 'clock': 7},
+                  {'seq': 1, 'ev': 'swap', 'fn': None, 'thread': 1, 'instr': 9, 'frame': 0}]
+        self.fx.write(self.fx.docs / 'traces' / 'run.json', json.dumps({
+            'title': '1 回', 'watched': [{'fn': 'queue.push', 'program': 'app'}],
+            'run': {'pictures': {'folder': 'run.frames'}}, 'events': events}))
+        (self.fx.docs / 'traces' / 'run.frames').mkdir(parents=True)
+        (self.fx.docs / 'traces' / 'run.frames' / 'window-0.png').write_bytes(b'png')
+        self.fx.write(self.fx.docs / 'films' / 'send' / 'page.html',
+                      '<title>__FILM_TITLE__</title><script id="d">__FILM_DATA__</script><script>__FILM_SCRIPT__</script>')
+        self.fx.write(self.fx.docs / 'films' / 'send' / 'page.js', script)
+
+    def test_a_flow_can_have_a_film_drawn_by_hand(self):
+        self.hand_drawn("const at = find(enter('queue.push'));\n")
+        code, out, _ = self.run_main('build')
+        self.assertEqual(code, 0)
+        self.assertIn('wrote build/atlas/film/send.html (drawn by hand: docs/atlas/films/send)', out)
+        film = (self.fx.root / 'build' / 'atlas' / 'film' / 'send.html').read_text(encoding='utf-8')
+        self.assertNotIn('__FILM_', film)
+        self.assertIn('<title>送る（流れの動画）</title>', film)
+        self.assertIn("find(enter('queue.push'))", film)
+        self.assertIn('function createFilm(', film)
+        data = json.loads(film.split('<script id="d">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual(data['trace']['events'][1], {'seq': 1, 'instr': 9, 'thread': 1, 'fn': None, 'ev': 'swap', 'frame': 0})
+        self.assertEqual((data['trace']['id'], data['trace']['watched']), ('run', ['queue.push']))
+        self.assertEqual(data['frames'], {'window-0': 'data:image/png;base64,cG5n'})
+        self.assertEqual(data['map'], '../index.html#flow=send')
+        # it takes the flow's place in the set
+        sets = json.loads((self.fx.root / 'build' / 'atlas' / 'artifact-set.json').read_text(encoding='utf-8'))
+        self.assertEqual([p['entry'] for p in sets['pages']], ['index.html', 'film/send.html'])
+
+    def test_check_finds_what_a_film_drawn_by_hand_can_no_longer_play(self):
+        self.hand_drawn("need('a', enter('queue.push'));\nneed('b', exit('queue.pop'));\n")
+        self.fx.write(self.fx.docs / 'films' / 'nope' / 'page.html', '')
+        self.fx.write(self.fx.docs / 'films' / 'bare' / 'page.html', '')
+        self.fx.edit('docs/atlas/atlas.md', '流れ：send', '流れ：send bare')
+        self.fx.write(self.fx.docs / 'flows' / 'bare.md', FLOW.replace('# 送る', '# 空'))
+        code, out, _ = self.run_main('check')
+        self.assertEqual(code, 1)
+        self.assertIn('docs/atlas/films/send/page.js:2: error: 記録 run は queue.pop を見張っていない', out)
+        self.assertIn('docs/atlas/films/nope: error: 手描きの動画 nope の流れが無い', out)
+        self.assertIn('docs/atlas/films/bare: error: 手描きの動画に page.js が無い', out)
+        self.assertNotIn('queue.push を見張っていない', out)
+        code, _, _ = self.run_main('build')
+        self.assertEqual(code, 1)
+
+    def test_a_page_drawn_by_hand_is_built_with_its_data_and_put_in_the_set(self):
+        self.fx.write(self.fx.docs / 'pages' / 'look' / 'page.html',
+                      '<title>見る &amp; 知る</title><meta name="description" content="一言">'
+                      '<p>本文</p><script id="d">__PAGE_DATA__</script><script>__PAGE_SCRIPT__</script>')
+        self.fx.write(self.fx.docs / 'pages' / 'look' / 'page.js', 'const look = 1;')
+        self.fx.write(self.fx.docs / 'pages' / 'look' / 'data' / 'a.json', '{"n": 1}')
+        self.fx.write(self.fx.docs / 'pages' / 'look' / 'data' / 'b.txt', 'text')
+        (self.fx.docs / 'pages' / 'look' / 'data' / 'c.png').write_bytes(b'png')
+        (self.fx.docs / 'pages' / '__pycache__').mkdir()
+        self.fx.write(self.fx.docs / 'pages' / 'record.py', '')
+        code, out, _ = self.run_main('build')
+        self.assertEqual(code, 0)
+        self.assertIn('wrote build/atlas/page/look.html (見る & 知る)', out)
+        page = (self.fx.root / 'build' / 'atlas' / 'page' / 'look.html').read_text(encoding='utf-8')
+        self.assertNotIn('__PAGE_', page)
+        self.assertIn('const look = 1;', page)
+        self.assertIn('function createFilm(', page)
+        data = json.loads(page.split('<script id="d">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual(data['data'], {'a.json': {'n': 1}, 'b.txt': 'text', 'c.png': 'data:image/png;base64,cG5n'})
+        self.assertEqual(data['map'], '../index.html')
+        sets = json.loads((self.fx.root / 'build' / 'atlas' / 'artifact-set.json').read_text(encoding='utf-8'))
+        self.assertEqual(sets['pages'][-1], {'key': 'page/look', 'title': '見る & 知る', 'entry': 'page/look.html',
+                                             'parent': 'map', 'text': '見る & 知る 本文', 'description': '一言'})
+
+    def test_check_finds_a_page_without_its_files(self):
+        self.fx.write(self.fx.docs / 'pages' / 'half' / 'page.html', '<title>半分</title>')
+        self.fx.write(self.fx.docs / 'pages' / 'nameless' / 'page.html', '<p>x</p>')
+        self.fx.write(self.fx.docs / 'pages' / 'nameless' / 'page.js', '')
+        code, out, _ = self.run_main('check')
+        self.assertEqual(code, 1)
+        self.assertIn('docs/atlas/pages/half: error: ページに page.js が無い', out)
+        self.assertIn('docs/atlas/pages/nameless/page.html: error: ページに <title> が無い', out)
+
     def test_film_writes_only_the_flows_named(self):
         code, _, _ = self.run_main('film', str(self.fx.root / 'films'), '--flow', 'send')
         self.assertEqual(code, 0)

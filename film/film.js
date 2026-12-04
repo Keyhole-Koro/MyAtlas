@@ -121,9 +121,11 @@ function createFilm(o) {
     mode = 'follow';
     kick();
   }
-  const current = () => markAt(shown);
-  function next() { const m = current(); go(shown < restAt(m) - 1e-3 ? m : m + 1); }
-  function prev() { const m = current(); go(shown > restAt(m) + 1e-3 ? m : m - 1); }
+  // Steps count from where the playhead is going, so that pressing again while it moves goes one further.
+  const heading = () => (mode === 'tween' || mode === 'follow' ? target : shown);
+  const current = () => markAt(heading());
+  function next() { const at = heading(), m = markAt(at); go(at < restAt(m) - 1e-3 ? m : m + 1); }
+  function prev() { const at = heading(), m = markAt(at); go(at > restAt(m) + 1e-3 ? m : m - 1); }
   function play(on) {
     const b = o.controls?.play;
     if (on) {

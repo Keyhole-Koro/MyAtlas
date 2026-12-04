@@ -1,6 +1,8 @@
 // Checks a film page in a browser: no errors; the controls move the playhead (a step in the list, the arrow keys,
 // play, the slider, the wheel) and leave a page scrolled to the bottom there; nothing overflows at 360px; reduced
-// motion still shows the steps; and the visible text stays within the page budget.
+// motion still shows the steps; and the visible text stays within the page budget. A film drawn by hand
+// (films/<flow>/) has no list of steps: its 「進む」 button stands in for the list, and it must not warn that its
+// run no longer tells its story.
 //   npm install            (once, in MyAtlas: playwright-core)
 //   node film/check.js build/atlas/film/key.html
 // Playwright's own browser is used unless CHROME names one. Exits 1 when a check fails.
@@ -24,16 +26,29 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   };
   const page = await open();
   const clock = () => page.$eval('#clock', (e) => e.textContent);
-  const steps = await page.$$eval('#steps li:not(.alt)', (l) => l.map((li) => Number(li.dataset.step)));
-  check(steps.length > 1, `${steps.length} steps listed`);
+  const listed = !!(await page.$('#steps'));
+  const total = Number(((await clock()).match(/\/\s*(\d+)/) || [])[1]);
+  const steps = listed ? await page.$$eval('#steps li:not(.alt)', (l) => l.map((li) => Number(li.dataset.step))) : [...Array(total || 0).keys()];
+  check(steps.length > 1, `${steps.length} steps ${listed ? 'listed' : 'in the film'}`);
+  const warn = await page.$eval('#warn', (e) => (e.hidden ? '' : e.textContent)).catch(() => '');
+  check(!warn, warn ? `the page warns: ${warn}` : 'the run still tells the story (no warning)');
   check(await page.$eval('#film', (e) => e.classList.contains('pinned')), 'the stage is pinned at 1440×900');
   const bottom = await page.evaluate(() => { scrollTo(0, document.body.scrollHeight); return scrollY; });
   await page.waitForTimeout(1200);
   check(await page.evaluate(() => scrollY) === bottom, 'a page scrolled to the bottom stays there');
   const mid = steps[Math.floor(steps.length / 2)];
-  await page.click(`#steps li[data-step="${mid}"]`);
+  // Go to step mid + 1: by the list, or by 「進む」 from the start.
+  const goTo = async (p, step) => {
+    if (listed) { await p.click(`#steps li[data-step="${step}"]`); return; }
+    // With the stage on the screen, as a reader presses them (clicking would first scroll the buttons into view).
+    await p.evaluate(() => document.getElementById('film').scrollIntoView());
+    await p.waitForTimeout(600);
+    await p.click('#b-first');
+    for (let i = 0; i < step; i++) { await p.click('#b-next'); await p.waitForTimeout(80); }
+  };
+  await goTo(page, mid);
   await page.waitForTimeout(1600);
-  check((await clock()).includes(`手順 ${mid + 1} `), `the list sends the film to step ${mid + 1} (${await clock()})`);
+  check((await clock()).includes(`手順 ${mid + 1} `), `${listed ? 'the list' : '「進む」'} sends the film to step ${mid + 1} (${await clock()})`);
   const before = await clock();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(1200);
@@ -61,7 +76,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
     await p.close();
   }
   const r = await open({ reducedMotion: 'reduce' });
-  await r.click(`#steps li[data-step="${mid}"]`);
+  await goTo(r, mid);
   await r.waitForTimeout(600);
   check((await r.$eval('#clock', (e) => e.textContent)).includes(`手順 ${mid + 1} `), 'reduced motion jumps to the step');
   await r.close();

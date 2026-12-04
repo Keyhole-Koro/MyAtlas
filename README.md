@@ -50,6 +50,12 @@ each page says (for search) and the commit they were built from. `artifact publi
 makes each a page of its own, the films under the map, and publishing again updates the same pages; a link
 from one to another opens that page.
 
+A flow can instead have a film drawn by hand, in `docs/atlas/films/<flow>/` (page.html and page.js): a figure
+shaped for that flow, its numbers and pictures taken from the recorded run. The build writes it in the flow's
+place. A page drawn by hand that belongs to no flow (an inspector, a zoomable chart) goes in
+`docs/atlas/pages/<name>/` with the data it shows in `data/`, and the build writes it to `page/<name>.html`.
+docs/FORMAT.md says what each is given and what the check looks at.
+
 `node film/check.js build/atlas/film/<flow>.html` checks a film in a browser (`npm install` first, for
 playwright-core; `CHROME=…` to use another browser).
 
