@@ -27,14 +27,44 @@ SCRIPTS = (HERE / 'film' / 'film.js', HERE / 'layout.js', HERE / 'film' / 'flow.
 PLACES = ('__FILM_DATA__', '__FILM_TITLE__', '__FILM_SCRIPT__')
 
 
-def stamp(root):
-    """The commit the map was read at, marked when docs/ has changes not committed."""
+def git(where, *args):
+    """What a git command in `where` prints, or None when there is no git or no repository."""
     try:
-        rev = subprocess.run(['git', '-C', str(root), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(['git', '-C', str(root), 'status', '--porcelain', '--', 'docs'], capture_output=True, text=True).stdout.strip()
-        return rev + ('+dirty' if dirty else '')
+        return subprocess.run(['git', '-C', str(where), *args], capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+def toplevel(path):
+    """Whether path is the top of a git work tree (a checkout, a worktree, a submodule). A folder inside one is not:
+    git would answer for the repository around it, as for a copy of the map exported into its build directory."""
+    top = git(path, 'rev-parse', '--show-toplevel')
+    return bool(top) and Path(top).resolve() == Path(path).resolve()
+
+
+def stamp(root):
+    """The commit the map was read at, marked when docs/ has changes not committed; None outside a checkout."""
+    rev = git(root, 'rev-parse', '--short', 'HEAD') if toplevel(root) else None
+    if not rev:
+        return None
+    return rev + ('+dirty' if git(root, 'status', '--porcelain', '--', 'docs') else '')
+
+
+def repo_name(root):
+    """The repository's name, as the artifact CLI names projects: from the origin remote, else the folder of the main
+    checkout (a worktree's folder is named for its task), else the root's folder."""
+    if toplevel(root):
+        url = git(root, 'remote', 'get-url', 'origin')
+        name = re.sub(r'\.git$', '', re.split(r'[/:]', url.rstrip('/'))[-1]) if url else ''
+        if name:
+            return name
+        common = git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+        if common:
+            common = Path(common)
+            name = common.parent.name if common.name == '.git' else re.sub(r'\.git$', '', common.name)
+            if name:
+                return name
+    return Path(root).resolve().name
 
 
 def match(flow, trace):
@@ -167,10 +197,12 @@ def nodes_for(flow, nodes):
     return {k: {f: v for f, v in n.items() if f in keep} for k, n in nodes.items() if k in want or n['kind'] == 'context'}
 
 
-def page(project, index, layers, nodes, flow, traces, rev, back=None):
+def page(project, index, layers, nodes, flow, traces, back=None):
     trace = trace_for(flow, traces)
     rel = project.rel(project.docs / 'flows' / f'{flow["id"]}.md')
-    sources = [f'流れは {rel} に書いた手順です（{index["title"]}{"、" + rev if rev else ""}）。'
+    # Which commit it was made from is the set's to say (the bar above the page), so the film stays the same
+    # from commit to commit until what it shows changes.
+    sources = [f'流れは {rel} に書いた手順です（{index["title"]}）。'
                '箱の置き場所と線の道筋は、地図と同じ計算（MyAtlas の layout.js）で決めています。',
                '札に出るのは、手順の「渡す」に書いたデータの名前です。札が動く速さと順番は見やすさのためで、かかる時間ではありません。',
                '色は、そのとき CPU で走っているもの（実行の文脈の「走る」）で、地図の「色：誰が走っているか」と同じです。']
@@ -212,19 +244,25 @@ def map_text(index, nodes, flows):
     return '\n'.join(lines)[:MAX_TEXT]
 
 
-def own_rev():
-    """MyAtlas's own commit, when it is a git checkout."""
+def own_rev(here=HERE):
+    """MyAtlas's own commit: its checkout's; in a copy without one (exported at a commit), the commit the repository
+    around it pins it at as a submodule; else None."""
+    if toplevel(here):
+        return git(here, 'rev-parse', '--short', 'HEAD')
+    top = git(here, 'rev-parse', '--show-toplevel')
     try:
-        return subprocess.run(['git', '-C', str(HERE), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
+        rel = Path(here).resolve().relative_to(Path(top).resolve()) if top else None
+    except ValueError:
+        rel = None
+    pinned = (git(top, 'ls-tree', 'HEAD', '--', str(rel)) or '').split() if rel else []
+    return pinned[2][:7] if len(pinned) >= 3 and pinned[1] == 'commit' else None
 
 
 def set_file(project, index, nodes, flows):
     """artifact-set.json: the map and its films as pages of one set, so `artifact publish build/atlas` makes each a
     page of its own (the films under the map) and publishing again updates the same pages."""
     rev, mine = stamp(project.root), own_rev()
-    source = {'repo': project.root.name, 'generator': f'MyAtlas {mine}' if mine else 'MyAtlas'}
+    source = {'repo': repo_name(project.root), 'generator': f'MyAtlas {mine}' if mine else 'MyAtlas'}
     if rev:
         source['commit'] = rev.split('+')[0]
         if rev.endswith('+dirty'):
@@ -250,7 +288,6 @@ def films(project, out_dir, only=None, back=None):
         return 1
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    rev = stamp(project.root)
     chosen = [f for f in flows if not only or f['id'] in only]
     if only and len(chosen) != len(set(only)):
         print(f'no such flow: {", ".join(sorted(set(only) - {f["id"] for f in chosen}))}')
@@ -262,6 +299,6 @@ def films(project, out_dir, only=None, back=None):
             out.write_text(handmade_page(project, index, nodes, f, traces, folder, back), encoding='utf-8')
             print(f'wrote {project.rel(out)} (drawn by hand: {project.rel(folder)})')
             continue
-        out.write_text(page(project, index, layers, nodes, f, traces, rev, back), encoding='utf-8')
+        out.write_text(page(project, index, layers, nodes, f, traces, back), encoding='utf-8')
         print(f'wrote {project.rel(out)} ({sum(1 for s in f["steps"] if not s.get("alt"))} steps)')
     return 0

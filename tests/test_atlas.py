@@ -3,6 +3,7 @@
 
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ from myatlas import code_mylang, code_rust  # noqa: E402
 from myatlas.build import build, page  # noqa: E402
 from myatlas.check import field_matches, load  # noqa: E402
 from myatlas.cli import main  # noqa: E402
-from myatlas.film import match  # noqa: E402
+from myatlas.film import match, own_rev, repo_name, stamp  # noqa: E402
 from myatlas.project import Project, Report  # noqa: E402
 from myatlas.traces import load_traces  # noqa: E402
 
@@ -654,6 +655,56 @@ class FilmTest(unittest.TestCase):
         trace = {'events': [{'seq': 1, 'instr': 10, 'ev': 'enter', 'n': 'n.a'}, {'seq': 2, 'instr': 20, 'ev': 'enter', 'n': 'n.b'},
                             {'seq': 3, 'instr': 30, 'ev': 'enter', 'n': 'n.a'}, {'seq': 4, 'instr': 40, 'ev': 'exit', 'n': 'n.a'}]}
         self.assertEqual([s and s['instr'] for s in match(flow, trace)], [20, 40, None])
+
+
+def git(where, *args):
+    return subprocess.run(['git', '-C', str(where), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
+class SourceTest(unittest.TestCase):
+    """What the set says it was made from: the map's commit, the repository's name and MyAtlas's own commit."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix='myatlas-source-')
+        self.top = Path(self.temporary.name) / 'Outer'
+        self.fx = Fixture(self.top)
+        git(self.top, 'init', '-q')
+        git(self.top, 'add', '.')
+        git(self.top, 'commit', '-q', '-m', 'map')
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_a_checkout_gives_its_commit_marked_when_docs_change(self):
+        rev = git(self.top, 'rev-parse', '--short', 'HEAD')
+        self.assertEqual(stamp(self.top), rev)
+        self.fx.edit('docs/atlas/atlas.md', '小さな地図', '小さな地図 2')
+        self.assertEqual(stamp(self.top), rev + '+dirty')
+
+    def test_the_repository_is_named_after_its_origin_or_its_folder(self):
+        self.assertEqual(repo_name(self.top), 'Outer')
+        git(self.top, 'remote', 'add', 'origin', 'git@github.com:Someone/MyComputer.git')
+        self.assertEqual(repo_name(self.top), 'MyComputer')
+
+    def test_a_copy_inside_a_checkout_does_not_take_its_commit(self):
+        # A copy of the map exported into the checkout's build directory: git would answer for the checkout around it.
+        copy = self.top / 'build' / 'export'
+        Fixture(copy)
+        self.assertIsNone(stamp(copy))
+        self.assertEqual(repo_name(copy), 'export')
+        self.assertIsNone(own_rev(copy))
+
+    def test_a_copy_of_myatlas_without_its_checkout_is_at_the_commit_the_repository_pins(self):
+        pinned = 'b' * 40
+        git(self.top, 'update-index', '--add', '--cacheinfo', f'160000,{pinned},tools/MyAtlas')
+        git(self.top, 'commit', '-q', '-m', 'pin MyAtlas')
+        (self.top / 'tools' / 'MyAtlas').mkdir(parents=True)
+        self.assertEqual(own_rev(self.top / 'tools' / 'MyAtlas'), pinned[:7])
+        # Its own checkout says its own commit.
+        git(self.top / 'tools' / 'MyAtlas', 'init', '-q')
+        git(self.top / 'tools' / 'MyAtlas', 'commit', '-q', '--allow-empty', '-m', 'own')
+        self.assertEqual(own_rev(self.top / 'tools' / 'MyAtlas'), git(self.top / 'tools' / 'MyAtlas', 'rev-parse', '--short', 'HEAD'))
 
 
 if __name__ == '__main__':

@@ -48,7 +48,10 @@ through the flow, each step says how many instructions the run had executed when
 `build` also writes `artifact-set.json` beside them: the map and its films as one set of pages, with what
 each page says (for search) and the commit they were built from. `artifact publish build/atlas` (SelfHostArtifacts)
 makes each a page of its own, the films under the map, and publishing again updates the same pages; a link
-from one to another opens that page.
+from one to another opens that page. The commit is the root's when the root is a checkout (a worktree counts),
+and MyAtlas's own is its checkout's or, in a copy without one, the commit the repository around it pins. In
+MyComputer, `make atlas-publish` builds the set from HEAD in a worktree of its own and publishes it, so pages
+still being written and changes not committed stay out.
 
 A flow can instead have a film drawn by hand, in `docs/atlas/films/<flow>/` (page.html and page.js): a figure
 shaped for that flow, its numbers and pictures taken from the recorded run. The build writes it in the flow's
