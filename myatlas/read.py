@@ -11,6 +11,8 @@ EDGES = {'呼び出し': 'call', 'syscall': 'syscall', '戻り': 'return', '通�
 LINK = re.compile(r'!?\[\[([\w.\-]+)\]\]')
 STEP = re.compile(r'^(?:(\d+)\.|もし\s+(.+?)（(\d+)\s*(の代わり|のあと)）\.)\s+(\S+)\s+→\s+(\S+)\s+'
                   r'(' + '|'.join(sorted(EDGES, key=len, reverse=True)) + r')(?:「([^」]*)」)?(.*)$')
+# 学ぶ：第 7 章「システムコール」 learn-syscalls.html: a page of the map (pages/<name>/) that teaches the flow.
+LEARN = re.compile(r'^学ぶ：\s*(\S.*?)\s+([\w.\-]+)\.html$')
 
 
 def read_index(project):
@@ -186,7 +188,7 @@ def parse_flow(project, path, rep):
     if lines and lines[0].startswith('# '):
         f['_h1'] = lines[0][2:].strip()
     rest = lines[1:]
-    if rest and rest[0].strip() and not re.match(r'^(入口|出口|はじめ|文脈|帯|箱|\d+\.|もし)', rest[0]):
+    if rest and rest[0].strip() and not re.match(r'^(入口|出口|はじめ|学ぶ[：:]|文脈|帯|箱|\d+\.|もし)', rest[0]):
         f['_subtitle'] = rest[0].strip()
         rest = rest[1:]
     start_no = 2 if '_subtitle' in f else 1
@@ -233,6 +235,12 @@ def parse_flow(project, path, rep):
                 f['start_no'] = int(s[4:].strip())
             except ValueError:
                 rep.error(where, f'はじめ は手順の番号: {s[4:].strip()}')
+        elif s.startswith(('学ぶ：', '学ぶ:')):
+            m = LEARN.match(s)
+            if m:
+                f.setdefault('learn', []).append({'label': m.group(1).strip(), 'page': m.group(2), '_where': where})
+            else:
+                rep.error(where, f'学ぶ の行は「学ぶ：名前 ページ.html」: {s}')
         elif s.startswith('文脈 '):
             m = re.match(r'文脈 \[\[([\w.\-]+)\]\] (.+?)：(.+)$', s)
             if not m:

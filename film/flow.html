@@ -163,6 +163,9 @@ svg.map { display: block; width: 100%; height: auto; min-width: 900px; font-fami
 .headline .ends { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600; color: var(--text-2); }
 .headline .data { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600; color: var(--k-t, var(--text)); }
 .badges { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; font-size: var(--text-sm); }
+/* the last step: the pages that teach the flow (its 学ぶ lines), as the films drawn by hand end */
+.now .learn { margin: var(--space-1) 0 0; }
+.now .learn a { white-space: nowrap; }
 .film.pinned { width: min(calc(100vw - 48px), 1500px); margin-left: calc((100% - min(calc(100vw - 48px), 1500px)) / 2); }
 .film.pinned .stage { position: sticky; top: var(--space-2); height: calc(100svh - 2 * var(--space-2)); margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 168px; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
 .film.pinned .toolbar { grid-column: 1 / -1; margin: 0; }
@@ -171,6 +174,8 @@ svg.map { display: block; width: 100%; height: auto; min-width: 900px; font-fami
 .film.pinned svg.map { min-width: 0; width: 100%; height: 100%; }
 .film.pinned .rail { display: block; grid-column: 2; grid-row: 3; position: relative; }
 .film.pinned .now { grid-column: 1 / -1; grid-row: 4; margin: 0; padding: var(--space-2) var(--space-4); min-height: 5.6em; }
+/* room for that line on every step, so the map keeps its size when it comes */
+.film.pinned .now.has-learn { min-height: calc(5.6em + 1.8em + var(--space-1)); }
 .film.pinned .hint { display: block; position: absolute; left: 50%; bottom: var(--space-2); transform: translateX(-50%); margin: 0; padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: var(--text-sm); font-weight: 600; transition: opacity 0.3s; }
 .film.pinned .stage:not(.at-start) .hint { opacity: 0; }
 .rail-track { position: absolute; top: var(--space-2); bottom: var(--space-2); right: var(--space-2); width: 24px; cursor: pointer; }
@@ -213,7 +218,7 @@ ol.steps li.alt { cursor: default; border-style: dashed; }
   <div class="runs" id="runs" aria-label="いま CPU で走っているもの"></div>
   <div class="map-wrap scroll-x"><svg class="map" id="map" role="img"></svg><p class="hint" aria-hidden="true">↓ スクロールで進みます</p></div>
   <div class="rail" id="rail" aria-hidden="true"></div>
-  <div class="now"><div class="now-top"><div class="headline" id="headline"></div><div class="badges" id="badges"></div></div><p id="now-text"></p></div>
+  <div class="now"><div class="now-top"><div class="headline" id="headline"></div><div class="badges" id="badges"></div></div><p id="now-text"></p><p class="learn" id="learn" hidden></p></div>
 </figure>
 </div>
 <h2>手順</h2>

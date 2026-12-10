@@ -1,6 +1,7 @@
 // Checks a film page in a browser: no errors; the controls move the playhead (a step in the list, the arrow keys,
-// play, the slider, the wheel) and leave a page scrolled to the bottom there; nothing overflows at 360px; reduced
-// motion still shows the steps; and the visible text stays within the page budget. A film drawn by hand
+// play, the slider, the wheel) and leave a page scrolled to the bottom there; the last step, and only it, links the
+// pages the flow's 学ぶ lines name; nothing overflows at 360px; reduced motion still shows the steps; and the
+// visible text stays within the page budget. A film drawn by hand
 // (films/<flow>/) has no list of steps: its 「進む」 button stands in for the list, and it must not warn that its
 // run no longer tells its story.
 //   npm install            (once, in MyAtlas: playwright-core)
@@ -49,6 +50,16 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   await goTo(page, mid);
   await page.waitForTimeout(1600);
   check((await clock()).includes(`手順 ${mid + 1} `), `${listed ? 'the list' : '「進む」'} sends the film to step ${mid + 1} (${await clock()})`);
+  // The pages that teach the flow (学ぶ): what the last step should link, and what the page links now.
+  const learned = () => page.evaluate(() => {
+    const p = document.getElementById('learn'), d = document.getElementById('film-data');
+    if (!p || !d) return null;   // a film drawn by hand shows them itself
+    const film = JSON.parse(d.textContent), pages = film.pages || {};
+    return { want: (film.flow.learn || []).filter((l) => pages[l.page]).map((l) => `${l.label} → ${pages[l.page]}`),
+      shown: p.hidden ? [] : [...p.querySelectorAll('a')].map((a) => `${a.textContent} → ${a.getAttribute('href')}`) };
+  });
+  const atMid = await learned();
+  if (atMid && atMid.want.length) check(!atMid.shown.length, `step ${mid + 1} links no page yet`);
   const before = await clock();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(1200);
@@ -61,6 +72,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   await page.$eval('#slider', (s) => { s.value = s.max; s.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForTimeout(1500);
   check((await clock()).includes(`手順 ${steps.length} `) || (await clock()).includes(`/ ${steps.length}`), `the slider reaches the end (${await clock()})`);
+  const atEnd = await learned();
+  if (atEnd && atEnd.want.length) check(atEnd.shown.join('、') === atEnd.want.join('、'), `the last step links the pages that teach the flow (${atEnd.shown.join('、') || 'none'})`);
   const end = await clock();
   await page.mouse.move(700, 450);
   await page.mouse.wheel(0, -800);

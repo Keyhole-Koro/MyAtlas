@@ -34,6 +34,7 @@ as a single file. It shows:
 - data structures in their boxes (rings, lists, tables, trees) and state machines, with their
   operations played step by step and moved by the flow's steps
 - a recorded run played over the map, and compared with the steps
+- the pages that teach a flow (its `学ぶ` lines: a course's chapters, say), under the flow's controls
 
 The address keeps where you are (`#flow=cpu&view=seq&step=5`), so a link opens the same place.
 
@@ -43,7 +44,8 @@ The address keeps where you are (`#flow=cpu&view=seq&step=5`), so a link opens t
 reader scrolls, and the map links each flow to it (「動画で見る」). The boxes and lines are where the map puts
 them (layout.js). In each step a chip with what the step passes travels from one box to the other, coloured by
 what runs when it leaves; a row above names the execution context running now. When a recorded run went
-through the flow, each step says how many instructions the run had executed when it got there.
+through the flow, each step says how many instructions the run had executed when it got there. The last step
+links the pages the flow's `学ぶ` lines name, so a reader who has watched it can go on to read the code.
 
 `build` also writes `artifact-set.json` beside them: the map and its films as one set of pages, with what
 each page says (for search) and the commit they were built from. `artifact publish build/atlas` (SelfHostArtifacts)

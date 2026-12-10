@@ -4,6 +4,8 @@ The boxes and lines are where the map puts them (layout.js, shared with viewer.h
 passes from one box to the other; the context that runs it lights up. When a recorded run (traces/) went
 through the flow, each step also says how many instructions the run had executed when it got there.
 
+A flow's 学ぶ lines name the map's pages that teach it (a course's chapters); the film links them on its last step.
+
 A flow can instead have a film drawn by hand for it, in films/<flow>/: page.html and page.js, with a figure
 shaped for that flow rather than boxes and lines. It is given the run that goes through the flow most, every
 event as recorded, and the pictures of the screen kept with the run, and it says itself where the run no
@@ -18,6 +20,7 @@ from pathlib import Path
 
 from .build import public
 from .check import load
+from .pages import learn_pages
 from .project import Report, leaves
 from .traces import load_traces
 
@@ -166,8 +169,9 @@ def pictures(project, run):
             for p in sorted(path.glob('*.png'))} if path.is_dir() else {}
 
 
-def handmade_page(project, index, nodes, flow, traces, folder, back=None):
-    """films/<flow>/page.html with film.js and its page.js, given the flow, its run as recorded and the pictures."""
+def handmade_page(project, index, nodes, flow, traces, folder, back=None, pages=None):
+    """films/<flow>/page.html with film.js and its page.js, given the flow, its run as recorded and the pictures, and
+    where the pages its 学ぶ lines name are."""
     _, tr, _ = best_trace(flow, traces, least=1)
     raw = raw_trace(project, tr['id'])
     run = raw.get('run', {}) if isinstance(raw.get('run'), dict) else {}
@@ -176,7 +180,8 @@ def handmade_page(project, index, nodes, flow, traces, folder, back=None):
              'watched': [w.get('fn') for w in raw.get('watched', []) if isinstance(w, dict)],
              'events': [{k: e[k] for k in RAW_KEEP if k in e} for e in raw.get('events', []) if isinstance(e, dict)]}
     data = {'title': index['title'], 'flow': public(flow), 'nodes': public(nodes_for(flow, nodes)), 'trace': trace,
-            'frames': pictures(project, run), 'map': f'{back}#flow={flow["id"]}' if back else None}
+            'frames': pictures(project, run), 'map': f'{back}#flow={flow["id"]}' if back else None,
+            'pages': learn_pages([flow], pages)}
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     script = '(() => {\n' + (HERE / 'film' / 'film.js').read_text(encoding='utf-8') + '\n' + (folder / 'page.js').read_text(encoding='utf-8') + '\n})();'
     values = {'__FILM_DATA__': blob, '__FILM_TITLE__': html.escape(f'{flow["tab"]}（流れの動画）'), '__FILM_SCRIPT__': script}
@@ -197,7 +202,7 @@ def nodes_for(flow, nodes):
     return {k: {f: v for f, v in n.items() if f in keep} for k, n in nodes.items() if k in want or n['kind'] == 'context'}
 
 
-def page(project, index, layers, nodes, flow, traces, back=None):
+def page(project, index, layers, nodes, flow, traces, back=None, pages=None):
     trace = trace_for(flow, traces)
     rel = project.rel(project.docs / 'flows' / f'{flow["id"]}.md')
     # Which commit it was made from is the set's to say (the bar above the page), so the film stays the same
@@ -210,7 +215,8 @@ def page(project, index, layers, nodes, flow, traces, back=None):
         sources.append(f'「ここまで n 命令」は、記録「{trace["title"]}」（{trace["date"][:10]}）の始まりから、'
                        'その手順の行き先の関数に入るまでに CPU が実行した命令の数です（戻りは、戻った時）。')
     data = {'title': index['title'], 'layers': layers, 'nodes': public(nodes_for(flow, nodes)), 'flow': public(flow),
-            'trace': trace, 'sources': sources, 'map': f'{back}#flow={flow["id"]}' if back else None}
+            'trace': trace, 'sources': sources, 'map': f'{back}#flow={flow["id"]}' if back else None,
+            'pages': learn_pages([flow], pages)}
     text = TEMPLATE.read_text(encoding='utf-8')
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     script = '(() => {\n' + '\n'.join(p.read_text(encoding='utf-8') for p in SCRIPTS) + '\n})();'
@@ -227,11 +233,17 @@ def plain(text, nodes):
     return LINK.sub(lambda m: nodes[m.group(1)]['title'] if m.group(1) in nodes else m.group(1), text or '')
 
 
+# What the film and the map say before the pages a flow's 学ぶ lines name.
+LEARN_LEAD = 'コードを読みながら学ぶ：'
+
+
 def flow_text(flow, nodes):
-    """What a film says, for search: its title, then each step's words."""
+    """What a film says, for search: its title, then each step's words, then the pages that teach it."""
     lines = [flow['tab'], flow.get('title', '')]
     for i, st in enumerate(flow['steps']):
         lines.append(f'{i + 1}. {st.get("verb", "")} {plain(st.get("label", ""), nodes)} {plain((st.get("data") or {}).get("note", ""), nodes)}'.strip())
+    if flow.get('learn'):
+        lines.append(LEARN_LEAD + '・'.join(ln['label'] for ln in flow['learn']))
     return '\n'.join(x for x in lines if x)[:MAX_TEXT]
 
 
@@ -274,8 +286,9 @@ def set_file(project, index, nodes, flows):
     return {'set': 'atlas', 'title': index['title'], 'source': source, 'pages': pages}
 
 
-def films(project, out_dir, only=None, back=None):
-    """Write a film of each flow (or of those named) into out_dir. back is the map's page, relative to out_dir."""
+def films(project, out_dir, only=None, back=None, pages=None):
+    """Write a film of each flow (or of those named) into out_dir. back is the map's page and pages the folder of
+    the pages, both relative to out_dir."""
     rep = Report()
     index, layers, nodes, flows, _papers = load(project, rep)
     if rep.errors():
@@ -296,9 +309,9 @@ def films(project, out_dir, only=None, back=None):
         out = out_dir / f'{f["id"]}.html'
         folder = handmade(project, f['id'])
         if folder:
-            out.write_text(handmade_page(project, index, nodes, f, traces, folder, back), encoding='utf-8')
+            out.write_text(handmade_page(project, index, nodes, f, traces, folder, back, pages), encoding='utf-8')
             print(f'wrote {project.rel(out)} (drawn by hand: {project.rel(folder)})')
             continue
-        out.write_text(page(project, index, layers, nodes, f, traces, back), encoding='utf-8')
+        out.write_text(page(project, index, layers, nodes, f, traces, back, pages), encoding='utf-8')
         print(f'wrote {project.rel(out)} ({sum(1 for s in f["steps"] if not s.get("alt"))} steps)')
     return 0

@@ -371,6 +371,9 @@ body.still .edge .flow { display: none; }
 .player button .icon { fill: currentColor; stroke: none; }
 .player button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .player a.filmlink { display: inline-flex; align-items: center; font-size: var(--text-xs); font-weight: 600; line-height: 1.8; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); text-decoration: none; }
+/* the pages that teach the flow (its 学ぶ lines), under its controls */
+.learn { font-size: var(--text-sm); line-height: 1.6; color: var(--text-2); margin: 0 0 var(--space-3); max-width: none; }
+.learn a { white-space: nowrap; }
 .token circle { fill: var(--accent); stroke: var(--surface); stroke-width: 3; }
 .token .token-tag rect { fill: var(--accent); }
 .token .token-tag text { fill: var(--accent-text); font-size: var(--text-2xs); font-family: var(--font-mono); font-weight: 700; }
@@ -567,6 +570,7 @@ body.lens .region .tag { stroke-dasharray: none; }
     <figure class="panel area-map">
       <nav class="crumbs" id="crumbs" aria-label="いる場所"></nav>
       <div class="player" id="player"></div>
+      <p class="learn" id="learn" hidden></p>
       <p class="step-now" id="step-now"></p>
       <div class="tools3d" id="tools3d"></div>
       <div class="scroll-x canvas" id="canvas"></div>
@@ -2911,6 +2915,9 @@ function render() {
   document.getElementById('step-now').innerHTML = ost ? `<span class="n outer-n">外${state.outer + 1}</span><span>${esc(ost.label)}</span>`
     : st ? `<span class="n${st.alt ? ' outer-n' : ''}">${stepNo(st, state.step)}</span><span>${esc(st.label)}</span>` : `<span class="muted">${esc(f.title)}</span>`;
   document.getElementById('player').innerHTML = playerHtml();
+  { const learn = document.getElementById('learn'), ls = (f.learn || []).filter((l) => DATA.pages && DATA.pages[l.page]);
+    learn.hidden = !ls.length;
+    learn.innerHTML = ls.length ? `→ コードを読みながら学ぶ：${ls.map((l) => `<a href="${esc(DATA.pages[l.page])}">${esc(l.label)}</a>`).join('・')}` : ''; }
   drawCanvas();
   document.getElementById('tools3d').innerHTML = state.view === '3d' ? tools3dHtml() : state.view === 'time' ? toolsTimeHtml() : state.path.length ? toolsAroundHtml() : '';
   document.getElementById('legend').innerHTML = legendHtml();

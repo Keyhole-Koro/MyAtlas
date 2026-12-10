@@ -92,6 +92,8 @@ In the text, `[[id]]` links to a node and `![[id]]` shows it in place, a figure 
 # UI の要求
 タスクマネージャの表示の変更が DOM に届くまで
 はじめ：5
+学ぶ：第 7 章「システムコール」 learn-syscalls.html
+学ぶ：第 8 章「要求と返事」 learn-requests.html
 
 文脈 [[ctx.service]] serve handle dom：service task ｜位置 br
 
@@ -108,6 +110,11 @@ In the text, `[[id]]` links to a node and `![[id]]` shows it in place, a figure 
 
 - `#` names the tab. The line after it, if it is not a keyword, is the title over the map.
 - `はじめ：n` is the step shown first.
+- `学ぶ：name page.html` names a page that teaches what the flow shows, a chapter of a course for example.
+  `learn-syscalls.html` is the page drawn by hand in `pages/learn-syscalls/` (see "Films drawn by hand"),
+  named as the set serves it. One line a page, in the order to read them. The film links them by their
+  names on its last step, after 「→ コードを読みながら学ぶ：」, and the viewer in the flow's panel, under its
+  controls; a paper's show while the viewer is in it.
 - `文脈 [[ctx]] box…：label` draws an execution context around boxes. Options: `｜短く label` for
   tight places, `｜位置 tl|tr|bl|br|r` for where the label sits (top left by default), `｜時系列 label` for its name
   in the sequence view.
@@ -203,8 +210,9 @@ them. A flow whose story has a shape of its own can have a film drawn for it ins
 `films/<flow>/`: `page.html` (the page, with `__FILM_TITLE__`, `__FILM_DATA__` and
 `__FILM_SCRIPT__` where the build puts them) and `page.js` (the figure and its steps; `film.js`
 runs before it, so it calls `createFilm`). The build gives it the flow, the run that goes through the
-flow most, with every event as recorded, and the pictures of the screen kept beside that run, and
-writes it where the flow's film would go, so it keeps the film's address in the set.
+flow most, with every event as recorded, the pictures of the screen kept beside that run, and `pages`,
+the address of each page the flow's `学ぶ` lines name, for the page to link where its story ends. It
+writes the page where the flow's film would go, so it keeps the film's address in the set.
 
 The page draws the figure by hand but takes its numbers and their order from the run, and says
 at the top when the run no longer tells its story in that order.
@@ -224,7 +232,8 @@ is not named after a flow, a missing file, and each `enter('ns.fn')` or `exit('n
 ## What the check reports
 
 Errors: a node, box, step or pointer that points at nothing; code that is not where the text says;
-a code or figure path outside `--root` or the map's directory;
+a code or figure path outside `--root` or the map's directory; a `学ぶ` page that is not in `pages/`;
 a parameter, field or value the code does not have; a line the reader cannot read. Warnings: a field
-or value the text does not explain, steps numbered out of order. `myatlas check` exits 1 on an
+or value the text does not explain, steps numbered out of order, a `学ぶ` name the page's title no
+longer has (spaces and 「」 aside), as when a chapter was renamed. `myatlas check` exits 1 on an
 error, and `myatlas build` writes no page.

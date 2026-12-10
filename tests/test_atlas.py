@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from myatlas import code_mylang, code_rust  # noqa: E402
-from myatlas.build import build, page  # noqa: E402
+from myatlas.build import build, page, public  # noqa: E402
 from myatlas.check import field_matches, load  # noqa: E402
 from myatlas.cli import main  # noqa: E402
 from myatlas.film import match, own_rev, repo_name, stamp  # noqa: E402
@@ -147,6 +147,12 @@ class Fixture:
         assert old in text, old
         path.write_text(text.replace(old, new, 1), encoding='utf-8')
 
+    def page(self, name: str, title: str) -> None:
+        """A page drawn by hand, pages/<name>/, with only a title."""
+        self.write(self.docs / 'pages' / name / 'page.html',
+                   f'<title>{title}</title><script id="d">__PAGE_DATA__</script><script>__PAGE_SCRIPT__</script>')
+        self.write(self.docs / 'pages' / name / 'page.js', '')
+
     def check(self):
         rep = Report()
         result = load(Project(self.root), rep)
@@ -255,6 +261,49 @@ class AtlasTest(unittest.TestCase):
 
     def located(self, rep):
         return [(where, m) for lv, where, m in rep.items if lv == 'error']
+
+    def test_a_flow_or_paper_names_the_pages_that_teach_it(self):
+        self.fx.page('learn-queue', '第 3 章 列')
+        self.fx.page('learn-calls', '第 4 章 呼び出し')
+        # The line after the heading is no title when it is a 学ぶ line.
+        self.fx.edit('docs/atlas/flows/send.md', '1 通を列に入れる\n', '学ぶ：第 3 章「列」 learn-queue.html\n学ぶ：第 4 章「呼び出し」　learn-calls.html\n')
+        self.fx.edit('docs/atlas/flows/os.push.md', '# queue.push の中\n', '# queue.push の中\n学ぶ：第 3 章「列」 learn-queue.html\n')
+        rep, (_, _, _, flows, papers) = self.fx.check()
+        self.assertEqual(self.messages(rep), [])
+        self.assertEqual([m for m in self.messages(rep, 'warning') if '学ぶ' in m], [])
+        self.assertEqual((flows[0]['tab'], flows[0]['title']), ('送る', '送る'))
+        self.assertEqual(public(flows[0])['learn'], [{'label': '第 3 章「列」', 'page': 'learn-queue'},
+                                                     {'label': '第 4 章「呼び出し」', 'page': 'learn-calls'}])
+        self.assertEqual(flows[0]['learn'][1]['_where'], 'docs/atlas/flows/send.md:3')
+        self.assertEqual(public(papers['os.push'])['learn'], [{'label': '第 3 章「列」', 'page': 'learn-queue'}])
+        # Only a line that says 学ぶ： is one: a title that starts with the word stays the title, and one written
+        # with the narrow colon is a 学ぶ line written wrong, not the title.
+        self.fx.edit('docs/atlas/flows/send.md', '# 送る\n', '# 送る\n学ぶ人のために 1 通を送る\n')
+        rep, (_, _, _, flows, _) = self.fx.check()
+        self.assertEqual(self.messages(rep), [])
+        self.assertEqual((flows[0]['title'], len(flows[0]['learn'])), ('学ぶ人のために 1 通を送る', 2))
+        self.fx.edit('docs/atlas/flows/send.md', '学ぶ人のために 1 通を送る\n', '学ぶ:第 3 章「列」 learn-queue.html\n')
+        rep, (_, _, _, flows, _) = self.fx.check()
+        self.assertEqual(self.located(rep), [('docs/atlas/flows/send.md:2', '学ぶ の行は「学ぶ：名前 ページ.html」: 学ぶ:第 3 章「列」 learn-queue.html')])
+        self.assertEqual(flows[0]['title'], '送る')
+
+    def test_a_page_to_learn_from_has_to_be_there_and_keep_its_name(self):
+        self.fx.page('learn-queue', '第 3 章 待ち行列')
+        (self.fx.docs / 'pages' / '_kit').mkdir(parents=True)
+        self.fx.write(self.fx.docs / 'pages' / '_kit' / 'page.html', '<title>部品</title>')
+        self.fx.edit('docs/atlas/flows/send.md', '入口：app\n', '入口：app\n学ぶ：第 3 章「列」 learn-queue.html\n'
+                     '学ぶ：第 9 章「無い」 learn-none.html\n学ぶ：部品 _kit.html\n学ぶ：learn-queue\n学ぶ：　 learn-queue.html\n')
+        rep, (_, _, _, flows, _) = self.fx.check()
+        self.assertEqual(self.located(rep), [
+            ('docs/atlas/flows/send.md:7', '学ぶ の行は「学ぶ：名前 ページ.html」: 学ぶ：learn-queue'),
+            # no name: the link would have no words to show
+            ('docs/atlas/flows/send.md:8', '学ぶ の行は「学ぶ：名前 ページ.html」: 学ぶ：　 learn-queue.html'),
+            ('docs/atlas/flows/send.md:5', '学ぶ のページ learn-none.html が無い: docs/atlas/pages/learn-none/page.html'),
+            ('docs/atlas/flows/send.md:6', '学ぶ のページ _kit.html が無い（pages の _ や . で始まるフォルダはページにならない）')])
+        # The page is there, but its title no longer says what the line calls it.
+        self.assertIn('学ぶ の 第 3 章「列」 が learn-queue.html の題「第 3 章 待ち行列」に無い', self.messages(rep, 'warning'))
+        self.assertEqual(len(flows[0]['learn']), 3)
+        self.assertIsNone(page(Project(self.fx.root), Report()))
 
     def test_a_heading_without_an_id_is_an_error(self):
         self.fx.edit('docs/atlas/layers/os.md', '## os.drain  Queue.drain', '## \n関数・src/queue.mln の push\n\n## os.drain  Queue.drain')
@@ -547,6 +596,29 @@ class CliTest(unittest.TestCase):
         self.assertIn('アプリが列に入れる', sets['pages'][1]['text'])
         self.assertEqual(sets['source']['repo'], self.fx.root.name)
 
+    def test_the_map_and_the_film_link_the_pages_that_teach_a_flow(self):
+        self.fx.page('learn-queue', '第 3 章 列')
+        self.fx.edit('docs/atlas/flows/send.md', '入口：app\n', '入口：app\n学ぶ：第 3 章「列」 learn-queue.html\n')
+        code, out, _ = self.run_main('build')
+        self.assertEqual(code, 0, out)
+        atlas = self.fx.root / 'build' / 'atlas'
+        viewer = (atlas / 'index.html').read_text(encoding='utf-8')
+        data = json.loads(viewer.split('const DATA = ', 1)[1].split(';\n', 1)[0])
+        self.assertEqual(data['pages'], {'learn-queue': 'page/learn-queue.html'})
+        self.assertEqual(data['flows'][0]['learn'], [{'label': '第 3 章「列」', 'page': 'learn-queue'}])
+        self.assertTrue((atlas / 'page' / 'learn-queue.html').is_file())
+        film = (atlas / 'film' / 'send.html').read_text(encoding='utf-8')
+        film_data = json.loads(film.split('<script type="application/json" id="film-data">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual(film_data['pages'], {'learn-queue': '../page/learn-queue.html'})
+        self.assertEqual(film_data['flow']['learn'], [{'label': '第 3 章「列」', 'page': 'learn-queue'}])
+        self.assertIn('<p class="learn" id="learn" hidden></p>', film)
+        sets = json.loads((atlas / 'artifact-set.json').read_text(encoding='utf-8'))
+        self.assertTrue(sets['pages'][1]['text'].endswith('\nコードを読みながら学ぶ：第 3 章「列」'))
+        # A film written alone has no pages beside it to link.
+        code, _, _ = self.run_main('film', str(self.fx.root / 'alone'))
+        alone = (self.fx.root / 'alone' / 'send.html').read_text(encoding='utf-8')
+        self.assertEqual((code, json.loads(alone.split('id="film-data">', 1)[1].split('</script>', 1)[0])['pages']), (0, {}))
+
     def hand_drawn(self, script):
         """A film of the flow send drawn by hand, and a run through it with one picture of the screen."""
         events = [{'seq': 0, 'ev': 'enter', 'fn': 'queue.push', 'thread': 1, 'program': 'app', 'instr': 5, 'clock': 7},
@@ -562,6 +634,8 @@ class CliTest(unittest.TestCase):
 
     def test_a_flow_can_have_a_film_drawn_by_hand(self):
         self.hand_drawn("const at = find(enter('queue.push'));\n")
+        self.fx.page('learn-queue', '第 3 章 列')
+        self.fx.edit('docs/atlas/flows/send.md', '入口：app\n', '入口：app\n学ぶ：第 3 章「列」 learn-queue.html\n')
         code, out, _ = self.run_main('build')
         self.assertEqual(code, 0)
         self.assertIn('wrote build/atlas/film/send.html (drawn by hand: docs/atlas/films/send)', out)
@@ -575,9 +649,11 @@ class CliTest(unittest.TestCase):
         self.assertEqual((data['trace']['id'], data['trace']['watched']), ('run', ['queue.push']))
         self.assertEqual(data['frames'], {'window-0': 'data:image/png;base64,cG5n'})
         self.assertEqual(data['map'], '../index.html#flow=send')
+        # the pages its 学ぶ lines name, for the page to link where its story ends
+        self.assertEqual((data['flow']['learn'][0]['page'], data['pages']), ('learn-queue', {'learn-queue': '../page/learn-queue.html'}))
         # it takes the flow's place in the set
         sets = json.loads((self.fx.root / 'build' / 'atlas' / 'artifact-set.json').read_text(encoding='utf-8'))
-        self.assertEqual([p['entry'] for p in sets['pages']], ['index.html', 'film/send.html'])
+        self.assertEqual([p['entry'] for p in sets['pages']], ['index.html', 'film/send.html', 'page/learn-queue.html'])
 
     def test_check_finds_what_a_film_drawn_by_hand_can_no_longer_play(self):
         self.hand_drawn("need('a', enter('queue.push'));\nneed('b', exit('queue.pop'));\n")

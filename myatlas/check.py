@@ -7,6 +7,7 @@ import re
 
 from . import code_mylang, code_rust
 from .dsa import OPS, attach_dsa
+from .pages import folders, title_of
 from .project import leaves
 from .read import LINK, parse_flow, parse_layer, read_index
 
@@ -173,7 +174,30 @@ def load(project, rep):
         if pid not in papers:
             rep.error(nodes[owner]['_where'], f'{owner}: 中の紙 {pid} のファイル {project.rel(flow_dir / (pid + ".md"))} が無い')
     check_model(layers, nodes, flows, papers, rep)
+    check_learn(project, flows + list(papers.values()), rep)
     return index, layers, nodes, flows, papers
+
+
+def squash(text):
+    """A name without its spaces and brackets: 第 7 章「システムコール」 is found in the title 第 7 章 システムコール."""
+    return re.sub(r'[\s「」『』]', '', text)
+
+
+def check_learn(project, flows, rep):
+    """Each 学ぶ line names a page of the map (pages/<name>/page.html), whose title still says what the line calls it."""
+    pages = {p.name: p for p in folders(project) if (p / 'page.html').is_file()}
+    for f in flows:
+        for ln in f.get('learn', []):
+            folder = pages.get(ln['page'])
+            if not folder:
+                # A _folder holds parts the pages include and a .folder is hidden: neither is a page, page.html or not.
+                why = ('（pages の _ や . で始まるフォルダはページにならない）' if ln['page'][0] in '._'
+                       else f': {project.rel(project.pages / ln["page"] / "page.html")}')
+                rep.error(ln['_where'], f'学ぶ のページ {ln["page"]}.html が無い{why}')
+                continue
+            title = title_of(folder)
+            if title and squash(ln['label']) not in squash(title):
+                rep.warn(ln['_where'], f'学ぶ の {ln["label"]} が {ln["page"]}.html の題「{title}」に無い')
 
 
 def check_model(layers, nodes, flows, papers, rep):

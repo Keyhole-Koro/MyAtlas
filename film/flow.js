@@ -287,11 +287,23 @@ function render(time) {
 
 // ---- the words under the map ----
 const TRACE = FILM.trace;
+// The pages that teach the flow (its 学ぶ lines), linked on the last step: those the set has beside the film.
+const LEARN = (F.learn || []).filter((l) => FILM.pages && FILM.pages[l.page]);
+const learnLine = document.getElementById('learn');
+if (LEARN.length) learnLine.parentElement.classList.add('has-learn');
+function showLearn(on) {
+  learnLine.replaceChildren();
+  learnLine.hidden = !on;
+  if (!on) return;
+  learnLine.append('→ コードを読みながら学ぶ：');
+  LEARN.forEach((l, j) => { if (j) learnLine.append('・'); h('a', { href: FILM.pages[l.page] }, learnLine, l.label); });
+}
 function caption(m) {
   const M = MARKS[m], head = document.getElementById('headline'), badges = document.getElementById('badges'), text = document.getElementById('now-text'), clock = document.getElementById('clock');
   head.replaceChildren(); badges.replaceChildren(); clock.replaceChildren();
   head.className = 'headline';
   document.querySelectorAll('#steps li').forEach((li) => li.classList.toggle('cur', !M.overview && Number(li.dataset.step) === MAIN[M.k]));
+  showLearn(LEARN.length > 0 && !M.overview && M.k === MAIN.length - 1);
   if (M.overview) {
     h('span', {}, head, F.title || F.tab);
     h('span', { class: 'badge accent' }, badges, 'この流れ');

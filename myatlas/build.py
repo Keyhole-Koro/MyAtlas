@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from .check import load
+from .pages import learn_pages
 from .project import Report
 from .traces import load_traces
 
@@ -24,7 +25,8 @@ def public(obj):
 
 
 def page(project, rep, template=TEMPLATE, films=False):
-    """The viewer's HTML, or None when the map has errors. With films, each flow links to its film (film/<flow>.html)."""
+    """The viewer's HTML, or None when the map has errors. With films, each flow links to its film (film/<flow>.html),
+    and a flow or paper to the pages its 学ぶ lines name (page/<name>.html), which are written with the films."""
     index, layers, nodes, flows, papers = load(project, rep)
     if rep.errors():
         return None
@@ -33,6 +35,7 @@ def page(project, rep, template=TEMPLATE, films=False):
             'nodes': public(nodes), 'flows': public(flows), 'papers': public(papers), 'traces': traces}
     if films:
         data['films'] = {f['id']: f'film/{f["id"]}.html' for f in flows}
+        data['pages'] = learn_pages(flows + list(papers.values()), 'page/')
     text = Path(template).read_text(encoding='utf-8')
     missing = [p for p in PLACES if p not in text]
     if missing:
@@ -63,7 +66,7 @@ def build(project, out, films=True):
     if films:
         from .film import films as write_films, set_file
         from .pages import set_pages, write_pages
-        code = write_films(project, out.parent / 'film', back='../index.html')
+        code = write_films(project, out.parent / 'film', back='../index.html', pages='../page/')
         index, _layers, nodes, flows, _papers = load(project, Report())
         written = write_pages(project, index, out.parent / 'page', back='../index.html') if code == 0 else None
         if written is None:

@@ -9,6 +9,8 @@ the set puts it under the map.
 Pages of one family can share parts: a line that says only `include: _folder/file` (as `<!-- … -->`, `/* … */`
 or `// …`) in page.html or page.js is replaced by that file, from a folder of the pages' directory whose name
 starts with _ (so the folder itself is no page).
+
+A flow's 学ぶ lines name the pages that teach it, a course's chapters for example; the map and the film link them.
 """
 import base64
 import html
@@ -115,6 +117,12 @@ def write_pages(project, index, out_dir, back=None):
         print(f'wrote {project.rel(out)} ({title_of(folder)})')
         written += 1
     return written
+
+
+def learn_pages(flows, where):
+    """The address of each page the flows' 学ぶ lines name, seen from a page whose pages are in the folder `where`
+    ('page/' from the map, '../page/' from a film); none without it, when no pages are written beside that page."""
+    return {ln['page']: f'{where}{ln["page"]}.html' for f in flows for ln in f.get('learn', [])} if where else {}
 
 
 def set_pages(project):
