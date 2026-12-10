@@ -618,6 +618,31 @@ class CliTest(unittest.TestCase):
         self.assertEqual(sets['pages'][-1], {'key': 'page/look', 'title': '見る & 知る', 'entry': 'page/look.html',
                                              'parent': 'map', 'text': '見る & 知る 本文', 'description': '一言'})
 
+    def test_pages_of_one_family_include_shared_parts_from_an_underscore_folder(self):
+        self.fx.write(self.fx.docs / 'pages' / '_kit' / 'look.css', 'body { color: red; }')
+        self.fx.write(self.fx.docs / 'pages' / '_kit' / 'bar.html', '<nav>章</nav>')
+        self.fx.write(self.fx.docs / 'pages' / '_kit' / 'kit.js', 'const kit = 2;')
+        self.fx.write(self.fx.docs / 'pages' / 'one' / 'page.html',
+                      '<title>一</title><style>\n/* include: _kit/look.css */\n</style>\n  <!-- include: _kit/bar.html -->\n'
+                      '<p>本文</p><script id="d">__PAGE_DATA__</script><script>__PAGE_SCRIPT__</script>')
+        self.fx.write(self.fx.docs / 'pages' / 'one' / 'page.js', '// include: _kit/kit.js\nconst one = kit + 1;')
+        code, out, _ = self.run_main('build')
+        self.assertEqual(code, 0, out)
+        page = (self.fx.root / 'build' / 'atlas' / 'page' / 'one.html').read_text(encoding='utf-8')
+        self.assertIn('<style>\nbody { color: red; }\n</style>\n<nav>章</nav>\n<p>本文</p>', page)
+        self.assertIn('const kit = 2;\nconst one = kit + 1;', page)
+        self.assertNotIn('include:', page)
+        self.assertFalse((self.fx.root / 'build' / 'atlas' / 'page' / '_kit.html').exists())
+
+    def test_check_finds_an_include_that_is_missing_or_not_shared(self):
+        self.fx.write(self.fx.docs / 'pages' / 'look' / 'notshared.js', 'x')
+        self.fx.write(self.fx.docs / 'pages' / 'two' / 'page.html', '<title>二</title>\n<!-- include: _kit/none.html -->')
+        self.fx.write(self.fx.docs / 'pages' / 'two' / 'page.js', '// include: look/notshared.js')
+        code, out, _ = self.run_main('check')
+        self.assertEqual(code, 1)
+        self.assertIn('docs/atlas/pages/two/page.html: error: 取り込む _kit/none.html が無い', out)
+        self.assertIn('docs/atlas/pages/two/page.js: error: 取り込む look/notshared.js が無い', out)
+
     def test_check_finds_a_page_without_its_files(self):
         self.fx.write(self.fx.docs / 'pages' / 'half' / 'page.html', '<title>半分</title>')
         self.fx.write(self.fx.docs / 'pages' / 'nameless' / 'page.html', '<p>x</p>')

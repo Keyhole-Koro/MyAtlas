@@ -214,7 +214,10 @@ A page that explains a part of the system in a form of its own, and belongs to n
 `__PAGE_DATA__` and `__PAGE_SCRIPT__`), `page.js` (run after `film.js`) and `data/`, the files
 something recorded from the system. The page is given each file in `data/` by its name: JSON parsed,
 pictures as data: URLs, anything else as text. The build writes `page/<name>.html` and puts it in
-the set under the map. The check reports a page without both files or without a title. The check reports a folder that
+the set under the map. Pages of one family share parts: a line in `page.html` or `page.js` that says
+only `include: _folder/file` (written as `<!-- … -->`, `/* … */` or `// …`) is replaced by that file,
+from a folder of `pages/` whose name starts with `_` and so is no page itself. The check reports a page
+without both files or without a title, and an include that names no such file. The check reports a folder that
 is not named after a flow, a missing file, and each `enter('ns.fn')` or `exit('ns.fn')` in
 `page.js` that the run did not watch: the run was recorded again without it, or the code moved.
 

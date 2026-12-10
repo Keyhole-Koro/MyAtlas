@@ -5,6 +5,10 @@ page.html (its own <title>, and __PAGE_DATA__ and __PAGE_SCRIPT__ where the buil
 runs after film.js, with the files in data/ that something recorded from the system: each JSON file parsed,
 each picture as a data: URL, anything else as text, by file name. The build writes it to page/<name>.html and
 the set puts it under the map.
+
+Pages of one family can share parts: a line that says only `include: _folder/file` (as `<!-- … -->`, `/* … */`
+or `// …`) in page.html or page.js is replaced by that file, from a folder of the pages' directory whose name
+starts with _ (so the folder itself is no page).
 """
 import base64
 import html
@@ -20,6 +24,7 @@ PLACES = ('__PAGE_DATA__', '__PAGE_SCRIPT__')
 PICTURES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml'}
 TAGS = re.compile(r'<(script|style)\b.*?</\1>|<[^>]+>', re.S)
 MAX_TEXT = 100_000
+INCLUDE = re.compile(r'^[ \t]*(?://|/\*|<!--)[ \t]*include:[ \t]*(\S+?)[ \t]*(?:\*/|-->)?[ \t]*$', re.M)
 
 
 def folders(project):
@@ -27,13 +32,31 @@ def folders(project):
     return sorted(p for p in project.pages.iterdir() if p.is_dir() and p.name[0] not in '._') if project.pages.is_dir() else []
 
 
+def shared(project, name):
+    """The shared file a page includes, or None when name is not one: a file under a _folder of the pages' directory."""
+    parts = Path(name).parts
+    if not parts or Path(name).is_absolute() or '..' in parts or not parts[0].startswith('_') or len(parts) < 2:
+        return None
+    path = project.pages / name
+    return path if path.is_file() else None
+
+
+def expand(project, text):
+    return INCLUDE.sub(lambda m: shared(project, m.group(1)).read_text(encoding='utf-8'), text)
+
+
 def check_pages(project, rep):
     for folder in folders(project):
         missing = [f for f in FILES if not (folder / f).is_file()]
         if missing:
             rep.error(project.rel(folder), f'ページに {"、".join(missing)} が無い')
-        elif not title_of(folder):
+            continue
+        if not title_of(folder):
             rep.error(project.rel(folder / 'page.html'), 'ページに <title> が無い')
+        for f in FILES:
+            for name in INCLUDE.findall((folder / f).read_text(encoding='utf-8')):
+                if not shared(project, name):
+                    rep.error(project.rel(folder / f), f'取り込む {name} が無い（pages の _ で始まるフォルダのファイルだけ取り込める）')
 
 
 def title_of(folder):
@@ -70,9 +93,10 @@ def data_of(folder):
 def page(project, index, folder, back=None):
     data = {'title': index['title'], 'map': back, 'data': data_of(folder)}
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
-    script = '(() => {\n' + (HERE / 'film' / 'film.js').read_text(encoding='utf-8') + '\n' + (folder / 'page.js').read_text(encoding='utf-8') + '\n})();'
+    own = expand(project, (folder / 'page.js').read_text(encoding='utf-8'))
+    script = '(() => {\n' + (HERE / 'film' / 'film.js').read_text(encoding='utf-8') + '\n' + own + '\n})();'
     values = {'__PAGE_DATA__': blob, '__PAGE_SCRIPT__': script}
-    return re.sub('|'.join(PLACES), lambda m: values[m.group(0)], (folder / 'page.html').read_text(encoding='utf-8'))
+    return re.sub('|'.join(PLACES), lambda m: values[m.group(0)], expand(project, (folder / 'page.html').read_text(encoding='utf-8')))
 
 
 def write_pages(project, index, out_dir, back=None):
