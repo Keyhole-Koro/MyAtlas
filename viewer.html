@@ -94,7 +94,9 @@ button:focus-visible, a:focus-visible, .box:focus-visible { outline: 2px solid v
 /* ---- Layout of the tool ---- */
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: var(--space-4); }
 .toolbar-label { font-size: var(--text-xs); color: var(--text-2); letter-spacing: 0.06em; margin-right: var(--space-2); }
-.flow-tabs { display: flex; align-items: center; }
+.flow-tabs { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.flow-tabs .tabs { min-width: 0; }   /* the tabs scroll inside the toolbar's width */
+.flow-tabs .toolbar-label { flex: none; }
 .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: var(--space-2); }
 .seg button { border: 0; border-radius: 0; background: var(--surface); color: var(--text-2); }
 .seg button + button { border-left: 1px solid var(--border-strong); }
@@ -2909,6 +2911,13 @@ function render() {
   const f = flow();
   document.getElementById('crumbs').innerHTML = crumbsHtml();
   document.getElementById('flow-tabs').innerHTML = FLOWS.map((x) => `<button type="button" role="tab" data-flow="${x.id}" aria-selected="${x.id === f.id}">${esc(x.tab)}</button>`).join('');
+  { // On a narrow screen the tabs scroll sideways: bring the chosen one into view, moving only the strip.
+    const tabs = document.getElementById('flow-tabs'), on = tabs.querySelector('[aria-selected=true]');
+    if (on && tabs.scrollWidth > tabs.clientWidth) {
+      const strip = tabs.getBoundingClientRect(), tab = on.getBoundingClientRect();
+      if (tab.left < strip.left) tabs.scrollLeft += Math.floor(tab.left - strip.left);
+      else if (tab.right > strip.right) tabs.scrollLeft += Math.ceil(tab.right - strip.right);
+    } }
   document.querySelectorAll('#view-seg [data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
   const st = state.step != null ? f.steps[state.step] : null;
   const A = state.outer != null ? aroundHere() : null, ost = A && A.parent.steps[state.outer];
