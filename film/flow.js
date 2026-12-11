@@ -353,8 +353,26 @@ F.steps.forEach((st, i) => {
 const sources = document.getElementById('sources');
 for (const s of FILM.sources || []) h('li', {}, sources, s);
 
+// ---- on a narrow screen the map scrolls sideways (the stage is not pinned): keep the step being shown in view ----
+const mapWrap = svg.parentElement, stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function follow(m) {
+  const M = MARKS[m], room = mapWrap.clientWidth, full = mapWrap.scrollWidth;
+  if (!M || full <= room + 1 || document.getElementById('film').classList.contains('pinned')) return;
+  const scale = svg.getBoundingClientRect().width / W;
+  let left;
+  if (M.overview) {   // the whole flow: from its leftmost box
+    left = Math.min(...F.boxes.map((b) => geom(L, b).x)) * scale - 12;
+  } else {            // one step: its two boxes and its line, or, wider than the window, where the value arrives
+    const i = MAIN[M.k], a = geom(L, box(F.steps[i].from)), b = geom(L, box(F.steps[i].to));
+    const xs = [a.x, a.x + a.w, b.x, b.x + b.w, ...ROUTES[i].pts.map((p) => p[0])];
+    const lo = Math.min(...xs) * scale - 12, hi = Math.max(...xs) * scale + 12;
+    left = hi - lo <= room ? (lo + hi - room) / 2 : b.cx * scale - room / 2;
+  }
+  mapWrap.scrollTo({ left: Math.max(0, Math.min(left, full - room)), behavior: stillMotion.matches ? 'auto' : 'smooth' });
+}
+
 const film = createFilm({
-  marks: MARKS, restAt, render, onMark: caption,
+  marks: MARKS, restAt, render, onMark: (m) => { caption(m); follow(m); },
   section: document.getElementById('film'), stage: document.getElementById('stage'), rail: document.getElementById('rail'),
   slider: document.getElementById('slider'), speed: document.getElementById('speed'),
   controls: { first: document.getElementById('b-first'), prev: document.getElementById('b-prev'), next: document.getElementById('b-next'), play: document.getElementById('b-play') },
